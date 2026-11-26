@@ -1,5 +1,6 @@
 "use client";
 import { RoutesEnum } from "@/enums";
+import { destinoDeVolta } from "@/utils/origemDeNavegacao";
 import { mapFormDataToSecretarioPostRequest } from "@/app/(private)/secretario/secretarioUtils";
 import { useSecretarioMutations } from "@/app/(private)/secretario/useSecretarioMutations";
 import * as S from "@/app/(private)/professor/styles";
@@ -148,14 +149,14 @@ export default function SecretarioCadastroPage() {
   async function onSubmit(data: SecretarioFormData) {
     try {
       await createSecretario.mutateAsync(mapFormDataToSecretarioPostRequest(data));
-      router.push(RoutesEnum.SECRETARIO_LISTA);
+      router.push(destinoDeVolta(RoutesEnum.SECRETARIO_LISTA));
     } catch (error) {
       console.error("Erro ao salvar secretário:", error);
     }
   }
 
   function handleCancel() {
-    router.push(RoutesEnum.SECRETARIO_LISTA);
+    router.push(destinoDeVolta(RoutesEnum.SECRETARIO_LISTA));
   }
 
   const isSaving = createSecretario.isPending;

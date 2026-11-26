@@ -49,6 +49,7 @@ import { useGruposParaFiltro, useUsuarios } from "@/hooks/useUsuarios";
 import { SituacaoLogin, UsuarioListaResponse } from "@/services/domains/usuario";
 import { iniciais } from "@/utils/utils";
 import { PERFIS_COM_GRUPO, nomeDoPerfil } from "../grupos-usuarios/perfisDeGrupo";
+import NovoUsuarioMenu from "./NovoUsuarioMenu";
 import { AcaoLogin, DialogoAcaoLogin, motivoSemRedefinir } from "./acoesLogin";
 import { exportarUsuarios } from "./exportarUsuarios";
 import { BadgeSituacao, NOME_SITUACAO, partesDataHora, ultimoAcessoPorExtenso } from "./situacaoLogin";
@@ -148,6 +149,7 @@ export default function UsuariosPage() {
     <PageScaffold
       title="Usuários"
       description="Consulte quem tem login na escola e gerencie o acesso de cada pessoa."
+      actions={<NovoUsuarioMenu />}
     >
       <S.Stack>
         <S.FiltrosCard>

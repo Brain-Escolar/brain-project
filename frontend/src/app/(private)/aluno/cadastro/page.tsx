@@ -1,5 +1,6 @@
 "use client";
 import { RoutesEnum } from "@/enums";
+import { destinoDeVolta } from "@/utils/origemDeNavegacao";
 import {
   mapFormDataToAlunoPostRequest,
   mapFormDataToAlunoPutRequest,
@@ -852,14 +853,14 @@ function AlunoPageContent() {
       } else {
         await createAluno.mutateAsync(mapFormDataToAlunoPostRequest(data));
       }
-      router.push(RoutesEnum.ALUNO_LISTA);
+      router.push(destinoDeVolta(RoutesEnum.ALUNO_LISTA));
     } catch (error) {
       console.error("Erro ao salvar aluno:", error);
     }
   }
 
   function handleCancel() {
-    router.push(RoutesEnum.ALUNO_LISTA);
+    router.push(destinoDeVolta(RoutesEnum.ALUNO_LISTA));
   }
 
   function handleAddResponsavel() {
