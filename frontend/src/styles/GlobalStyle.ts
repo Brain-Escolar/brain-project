@@ -33,9 +33,13 @@ const GlobalStyle = createGlobalStyle`
     min-height: 100%;
     background-color: var(--colors-background);
   }
-  [data-theme="dark"] { 
+  [data-theme="dark"] {
     ${generateCSSVariables(darkTheme)}
   }
+
+  /* A cor da escola (tela Escola) troca os tokens da marca por um <style>
+     próprio, que vale com o atributo data-cor-escola do <html>
+     (styles/coresEscola.ts). Sem ele, vale o azul acima. */
 
   [data-theme='dark'] [data-hide-on-theme='dark'],
   [data-theme='light'] [data-hide-on-theme='light'] {

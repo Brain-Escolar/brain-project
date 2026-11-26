@@ -177,9 +177,10 @@ class PermissoesUsuarioServiceIntegracaoTest {
         var permissoes = service.doUsuario(login(PerfilNome.ADMIN));
 
         assertThat(permissoes.gerenciaPermissoes()).isTrue();
-        // Ganhou o cadastro de secretários e a tela de Usuários; a área da Direção não é dele (D35).
-        assertThat(permissoes.perfis().get(PerfilNome.ADMIN).telas()).hasSize(46)
-                .contains("SECRETARIO_LISTA", "AVALIACOES", "USUARIOS")
+        // Ganhou o cadastro de secretários e as telas de Usuários e Escola (D56); a área da
+        // Direção não é dele (D35).
+        assertThat(permissoes.perfis().get(PerfilNome.ADMIN).telas()).hasSize(47)
+                .contains("SECRETARIO_LISTA", "AVALIACOES", "USUARIOS", "ESCOLA")
                 .doesNotContain("GESTAO_ANO_LETIVO", "RELATORIO_ACOMPANHAMENTO_TURMA");
         assertThat(permissoes.perfis().get(PerfilNome.ADMIN).controles()).hasSize(14)
                 .noneMatch(codigo -> codigo.startsWith("SITUACAO_FAMILIAR.")
@@ -196,8 +197,8 @@ class PermissoesUsuarioServiceIntegracaoTest {
 
         assertThat(permissoes.gerenciaPermissoes()).isTrue();
         // A área própria da main (D35): sem a herança das telas do ADMIN.
-        assertThat(permissoes.perfis().get(PerfilNome.DIRETOR).telas()).hasSize(46)
-                .contains("USUARIOS", "GESTAO_PROFESSORES", "GESTAO_ANO_LETIVO", "RELATORIO_ACOMPANHAMENTO_TURMA",
+        assertThat(permissoes.perfis().get(PerfilNome.DIRETOR).telas()).hasSize(47)
+                .contains("USUARIOS", "GESTAO_PROFESSORES", "GESTAO_ANO_LETIVO", "ESCOLA", "RELATORIO_ACOMPANHAMENTO_TURMA",
                         "CALENDARIO", "SECRETARIO_LISTA", "ALUNO_LISTA")
                 .doesNotContain("AVALIACOES", "DIARIO", "RELATORIOS");
         assertThat(permissoes.perfis().get(PerfilNome.DIRETOR).controles())

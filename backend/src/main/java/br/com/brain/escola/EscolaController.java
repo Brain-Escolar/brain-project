@@ -1,8 +1,10 @@
 package br.com.brain.escola;
 
+import br.com.brain.escola.dto.AtualizacaoEscolaDto;
 import br.com.brain.escola.dto.CadastroEscolaDto;
 import br.com.brain.escola.dto.CadastroPrimeiroAdminDto;
 import br.com.brain.escola.dto.DetalhamentoEscolaDto;
+import br.com.brain.escola.dto.EscolaAtualDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +27,21 @@ public class EscolaController {
     @GetMapping
     public ResponseEntity<List<DetalhamentoEscolaDto>> listar() {
         return ResponseEntity.ok(escolaService.listar());
+    }
+
+    /**
+     * Nome e cor da escola de quem está logado. Todo usuário lê, porque a cor e o
+     * nome valem para o sistema inteiro; alterar é da tela Escola. Ver
+     * SecurityConfigurations.
+     */
+    @GetMapping("/atual")
+    public ResponseEntity<EscolaAtualDto> buscarAtual() {
+        return ResponseEntity.ok(escolaService.buscarAtual());
+    }
+
+    @PutMapping("/atual")
+    public ResponseEntity<EscolaAtualDto> atualizarAtual(@RequestBody @Valid AtualizacaoEscolaDto dto) {
+        return ResponseEntity.ok(escolaService.atualizarAtual(dto));
     }
 
     @PostMapping("/{codigoEscola}/primeiro-admin")

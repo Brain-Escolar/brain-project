@@ -102,6 +102,7 @@ export enum RoutesEnum {
   // Admin routes
   USUARIOS = "/usuarios",
   CONFIGURACOES = "/configuracoes",
+  ESCOLA = "/escola",
   GRUPOS_USUARIOS = "/grupos-usuarios",
   SEM_ACESSO = "/sem-acesso",
 

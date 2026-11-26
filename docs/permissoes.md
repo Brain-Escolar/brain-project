@@ -71,6 +71,7 @@ Na implantação, cada perfil ganha um grupo padrão com tudo o que já acessa h
 | D53 (26/11) | Uma ação só, "Redefinir senha", no lugar de "Reenviar verificação" e "Redefinir senha". O servidor escolhe o link pela situação, como o "Esqueci a senha": primeiro acesso (72 horas, também verifica) para quem não verificou e redefinição (1 hora) para quem já entra. As ações de login também ficam no menu de três pontinhos de cada linha da lista, com o mesmo `acoes` do detalhe. Quem tem `USUARIO.LOGIN.GERENCIAR` cadastra ou corrige o e-mail pessoal na página da pessoa, com as mesmas travas (RU1, alcance). É o mesmo campo do cadastro de origem, o login não muda e um link pendente deixa de valer. | O responsável não tem tela de origem com link, e o ADMIN e o diretor sem cadastro de área não têm tela nenhuma: sem isto, quem não tem e-mail pessoal nunca recebia o link. `POST …/login/reenviar-verificacao` saiu. `dados_pessoais.email` é único (V31): a tela recusa o e-mail de outra pessoa antes de gravar. |
 | D54 (26/11) | A desativação vale na hora. O `SecurityFilter`, o `/login/atualizar-token` e o login pelo Google recusam o login desativado com 401 `LOGIN_DESATIVADO`, e o frontend encerra a sessão ao receber, com o aviso na tela de login. | Antes, o filtro só conferia `verificado`, e quem era desativado seguia usando o sistema até o token vencer (30 minutos), ou para sempre pelo refresh, que não conferia nada. O login pelo Google entrava mesmo desativado. |
 | D55 (26/11) | Último acesso: gravado a cada login, por senha ou Google, e mostrado na lista (coluna), no detalhe e na exportação. A lista exporta em CSV todos os usuários do filtro aplicado, sem o e-mail pessoal. | Coluna `ultimo_acesso` (V128), fora do Envers: cada login geraria uma revisão. Quem não entrou desde a V128 aparece "Sem registro", por isso não há filtro "nunca entrou" por ora. O refresh não atualiza: conta o login, não a atividade. |
+| D56 (26/11) | A tela Escola (`/escola`) entra no catálogo como `ESCOLA`, sem controles: quem abre a tela altera o nome da escola e a cor do sistema. A cor é livre (#RRGGBB), com 9 sugestões de tons feitos à mão; cor clara demais para o texto branco dos botões é escurecida ao exibir, e a tela avisa. Teto: ADMIN e DIRETOR, e só o grupo padrão do DIRETOR a recebe. No menu, é item solto do ADMIN, no lugar de Configurações, que não tem página, e fica em Gestão Escolar no do DIRETOR. O módulo gravado é Gestão Escolar (seção 6.5). Todo usuário logado lê o nome e a cor. | V129. O nome e a cor escolhida (sem o ajuste) ficam em `public.escolas` (a cor entrou na `db/sistema/V2`), porque o seletor do login precisa da cor antes de saber o schema. `GET /escola/atual` vale para todo usuário logado. `PUT /escola/atual` vale pelo perfil (DIRETOR, ADMIN) ou pela tela (`PerfilOuTela`). O `AcessoDiretoDoPerfil` ganhou "Dados da escola". |
 
 As D28–D32 foram usadas na branch `feature/permissoes-grupos-mult-perfis` (grupos de vários perfis), abandonada em 29/10. Os números ficaram sem uso para não confundir com ela.
 
@@ -221,7 +222,7 @@ WHERE t.ativo = TRUE;
 
 ## 6. Catálogo inicial
 
-O catálogo foi gerado a partir do `routesConfig.tsx`: 84 entradas, 64 rotas distintas e 57 telas no catálogo. O merge da main de 29/10 trouxe mais 7 telas e a área própria do diretor (V125, D35). O de 04/11 trouxe mais 3 e o perfil FINANCEIRO (V126, D37). A tela de Usuários entrou na V127 (D43), e hoje são 68 telas. As tabelas abaixo mostram o estado atual.
+O catálogo foi gerado a partir do `routesConfig.tsx`: 84 entradas, 64 rotas distintas e 57 telas no catálogo. O merge da main de 29/10 trouxe mais 7 telas e a área própria do diretor (V125, D35). O de 04/11 trouxe mais 3 e o perfil FINANCEIRO (V126, D37). A tela de Usuários entrou na V127 (D43), a tela Escola na V129 (D56), e hoje são 69 telas. As tabelas abaixo mostram o estado atual.
 
 ### 6.1 Telas por perfil
 
@@ -229,8 +230,8 @@ Em cada perfil, a lista abaixo é ao mesmo tempo o teto e o conteúdo do grupo p
 
 | Perfil | Telas |
 |---|---|
-| ADMIN (46) | As 31 telas de cadastro listadas abaixo, mais `USUARIOS`, `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `AVALIACOES`, `AVALIACAO_DETALHE`, `AVALIACAO_TURMA_NOTAS`, `DIARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, `RELATORIOS` e as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` |
-| DIRETOR (46) | As 31 telas de cadastro, mais `USUARIOS`, `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` e a área da Direção: `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO` e `RELATORIO_ACOMPANHAMENTO_TURMA` |
+| ADMIN (47) | As 31 telas de cadastro listadas abaixo, mais `USUARIOS`, `ESCOLA`, `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `AVALIACOES`, `AVALIACAO_DETALHE`, `AVALIACAO_TURMA_NOTAS`, `DIARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, `RELATORIOS` e as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` |
+| DIRETOR (47) | As 31 telas de cadastro, mais `USUARIOS`, `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` e a área da Direção: `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO`, `ESCOLA` e `RELATORIO_ACOMPANHAMENTO_TURMA` |
 | PROFESSOR (14) | `ALUNO_DETALHE`, `MINHAS_TURMAS`, `MINHAS_TURMAS_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `AVALIACOES`, `AVALIACAO_DETALHE`, `AVALIACAO_TURMA_NOTAS`, `DIARIO`, `CONTRACHEQUE`, `CALENDARIO`, `COMUNICADOS`, `COMUNICACAO`, `MATERIAIS_COMPLEMENTARES` |
 | SECRETARIO (14 + 1) | No teto, também `USUARIOS`, que não vem no grupo padrão (D45). `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `SECRETARIA_MATRICULAS`, `SECRETARIA_CRM`, `SECRETARIA_FINANCEIRO`, `SECRETARIA_CATALOGO`, `SECRETARIA_APROVACAO_BOLSA`, `SECRETARIA_DOCUMENTOS`, `SECRETARIA_ENTURMACAO`, `SECRETARIA_TURMA_GERENCIAR`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO` |
 | FINANCEIRO (6) | `SECRETARIA_FINANCEIRO`, `SECRETARIA_CATALOGO`, `SECRETARIA_APROVACAO_BOLSA`, `SECRETARIA_APROVACAO_PRECO`, `ALUNO_LISTA`, `ALUNO_DETALHE` |
@@ -261,7 +262,7 @@ Assim as escritas desses cadastros têm um código para checar (seção 8.3), e 
 - **Rotas livres**, guardadas só pelo `roles`:
   - `HOME` (`/`), `PERFIL` (`/perfil`) e `HOME_ADMIN` (`/admin`, só do ADMIN desde que o diretor ganhou o painel dele em `/`);
   - as novas `GRUPOS_USUARIOS` (`/grupos-usuarios`), para ADMIN e DIRETOR, e `SEM_ACESSO` (`/sem-acesso`), para todos.
-- **Entradas do `routesConfig` sem página:** `/configuracoes`, `/ficha-medica/cadastro` e `/dashAluno/inicio`. No frontend também são livres, para o menu e a guarda as tratarem como antes.
+- **Entradas do `routesConfig` sem página:** `/configuracoes`, `/ficha-medica/cadastro` e `/dashAluno/inicio`. Desde a V129, `/configuracoes` saiu do menu do topo do ADMIN, onde entrou a tela Escola (D56), mas continua como destino do item Configurações do menu do avatar. No frontend também são livres, para o menu e a guarda as tratarem como antes.
 - **Páginas sem entrada no `routesConfig`:** `/minhas-aulas`, `/alerta/detalhamento` e `/ficha-medica/[dadosPessoaisId]`. O middleware já as bloqueia para todos.
 
 ### 6.3 Controles
@@ -323,7 +324,7 @@ Os módulos são os do menu (`RoutesModuleEnum`, `MODULE_CONFIG`). Os submódulo
 | Cadastros | Currículo | Grades curriculares, grupos de disciplina, disciplinas e planejamentos anuais (8) |
 | Cadastros | Pedagógico | Aulas, notas, tarefas e alertas, com os cadastros (8) |
 | Rotinas Acadêmicas | — | `CALENDARIO` |
-| Gestão Escolar | — | `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO` |
+| Gestão Escolar | — | `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO`, `ESCOLA` |
 | Relatórios | — | `RELATORIO_ACOMPANHAMENTO_TURMA` |
 | (sem módulo) | — | As outras 28: itens soltos no menu e as páginas internas deles |
 
@@ -332,7 +333,7 @@ Os módulos são os do menu (`RoutesModuleEnum`, `MODULE_CONFIG`). Os submódulo
 - Tela que está no menu: fica no módulo da entrada dela no `routesConfig`, e no setor quando o módulo tem setores.
 - Página interna: fica no módulo da lista de onde se chega a ela, pela mesma regra do breadcrumb (`findListSibling`: mesmo primeiro segmento da rota), desde que algum perfil tenha as duas. Por isso o cadastro e o detalhe do aluno ficam em Pessoas, e `/aluno/aula`, que só o estudante abre, fica sem módulo.
 
-**Um módulo por tela.** O calendário é item solto no menu dos outros perfis e fica em Rotinas Acadêmicas no do diretor. Vale o do menu que tem módulo. Se duas entradas da mesma rota estiverem em módulos diferentes, o teste de consistência quebra e obriga a escolher.
+**Um módulo por tela.** O calendário é item solto no menu dos outros perfis e fica em Rotinas Acadêmicas no do diretor. Vale o do menu que tem módulo. A tela Escola segue a mesma regra: é solta no menu do ADMIN e fica em Gestão Escolar no do diretor (D56). Se duas entradas da mesma rota estiverem em módulos diferentes, o teste de consistência quebra e obriga a escolher.
 
 **Ordem.** A dos módulos é a do menu do diretor (Cadastros, Rotinas Acadêmicas, Gestão Escolar, Relatórios), que o `getMenuModules` monta pela ordem do `ROUTES`. A dos setores é a do `SECTION_CONFIG`.
 

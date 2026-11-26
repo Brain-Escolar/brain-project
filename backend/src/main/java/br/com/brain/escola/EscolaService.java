@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import br.com.brain.autenticacao.DadosAutenticacaoRepository;
 import br.com.brain.dadosPessoais.DadosPessoais;
 import br.com.brain.endereco.Endereco;
+import br.com.brain.escola.dto.AtualizacaoEscolaDto;
 import br.com.brain.escola.dto.CadastroEscolaDto;
 import br.com.brain.escola.dto.CadastroPrimeiroAdminDto;
 import br.com.brain.escola.dto.DetalhamentoEscolaDto;
+import br.com.brain.escola.dto.EscolaAtualDto;
 import br.com.brain.escola.dto.EscolaLoginDto;
 import br.com.brain.enums.PerfilNome;
 import br.com.brain.exception.ErrosSistema;
@@ -103,8 +105,37 @@ public class EscolaService {
     /** TEMPORARIO: alimenta o seletor de escola do login. Remover junto com ele. */
     public List<EscolaLoginDto> listarAtivasParaLogin() {
         return jdbcTemplate.query(
-                "SELECT codigo, nome FROM public.escolas WHERE ativa = true ORDER BY nome",
-                (rs, rowNum) -> new EscolaLoginDto(rs.getString("codigo"), rs.getString("nome")));
+                "SELECT codigo, nome, cor FROM public.escolas WHERE ativa = true ORDER BY nome",
+                (rs, rowNum) -> new EscolaLoginDto(rs.getString("codigo"), rs.getString("nome"),
+                        CorEscola.deBanco(rs.getString("cor"))));
+    }
+
+    /** A escola de quem está logado, pelo schema do token. */
+    public EscolaAtualDto buscarAtual() {
+        var schema = TenantContext.getTenantId();
+        return jdbcTemplate.query(
+                        "SELECT codigo, nome, cor FROM public.escolas WHERE schema_name = ?",
+                        (rs, rowNum) -> new EscolaAtualDto(rs.getString("codigo"), rs.getString("nome"),
+                                CorEscola.deBanco(rs.getString("cor"))),
+                        schema)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Escola", schema));
+    }
+
+    /**
+     * Tela Escola: nome e cor da escola de quem está logado. Vale para todos os
+     * usuários dela, e o nome também sai no login e nos documentos.
+     */
+    public EscolaAtualDto atualizarAtual(AtualizacaoEscolaDto dto) {
+        var schema = TenantContext.getTenantId();
+        var alteradas = jdbcTemplate.update(
+                "UPDATE public.escolas SET nome = ?, cor = ? WHERE schema_name = ?",
+                dto.nome().trim(), CorEscola.normalizar(dto.cor()), schema);
+        if (alteradas == 0) {
+            throw ErrosSistema.RecursoNaoEncontradoException.para("Escola", schema);
+        }
+        return buscarAtual();
     }
 
     private DetalhamentoEscolaDto mapToDto(Map<String, Object> row) {

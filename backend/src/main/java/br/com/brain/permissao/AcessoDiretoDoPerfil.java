@@ -54,7 +54,8 @@ public final class AcessoDiretoDoPerfil {
             new Area("Usuários", "todas as seções desta tela", false, DIRECAO),
             new Area("Cadastro de secretários", "cria login com acesso a dados de alunos", false, DIRECAO),
             new Area("Painéis da direção", "desempenho e comportamento da escola inteira", false, DIRECAO),
-            new Area("Anos letivos", "abrir, encerrar e mexer no calendário", false, DIRECAO));
+            new Area("Anos letivos", "abrir, encerrar e mexer no calendário", false, DIRECAO),
+            new Area("Dados da escola", "alterar o nome e a cor do sistema", false, DIRECAO));
 
     /** Quem está acima herda o que está abaixo (SecurityConfigurations.roleHierarchy). */
     private static final Map<PerfilNome, Set<PerfilNome>> HERDA = Map.of(

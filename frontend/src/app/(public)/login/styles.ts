@@ -4,7 +4,7 @@ import { Box } from "@mui/material";
 
 /**
  * Login — split layout do Design System Brain.
- * Esquerda: painel azul da marca (gradiente + wordmark + mascote Brainy).
+ * Esquerda: painel da marca na cor da escola (gradiente + wordmark + mascote Brainy).
  * Direita: formulário sobre superfície branca.
  *
  * Os tokens são acessados via variáveis CSS (geradas em GlobalStyle a partir do
@@ -30,8 +30,9 @@ export const Aside = styled.aside`
   justify-content: space-between;
   padding: 56px;
   color: #fff;
-  /* Gradiente azul Brain — blue-700 → blue-600 (marca) → blue-500 */
-  background: linear-gradient(150deg, #1a3fa6, #1e4bc8 55%, #4067dc);
+  /* Gradiente da cor da escola escolhida no seletor (styles/coresEscola.ts);
+     sem escola, o azul Brain — blue-700 → blue-600 (marca) → blue-500. */
+  background: var(--escola-gradiente, linear-gradient(150deg, #1a3fa6, #1e4bc8 55%, #4067dc));
 
   @media (max-width: 900px) {
     display: none;

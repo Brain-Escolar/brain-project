@@ -28,6 +28,7 @@ import BrainDropdownField from "@/components/brainForms/_base/brainDropdownField
 import { rotaInicialDoPerfil } from "@/constants/routesConfig";
 import { parseRoles, perfilPrincipal } from "@/utils/perfis";
 import BrandAside from "./BrandAside";
+import { useCorEscola } from "@/contexts/CorEscolaContext";
 import EsqueciSenhaDialog from "./EsqueciSenhaDialog";
 
 function decodificarPerfis(token: string): string | null {
@@ -64,6 +65,14 @@ function LoginContent() {
     queryFn: () => escolaApi.listarParaLogin(),
   });
   const escolaValida = escolas.some((escola) => escola.codigo === codigoEscola);
+
+  // O login aparece na cor da escola escolhida. A cor fica guardada, então a
+  // primeira tela depois de entrar (por senha ou pelo Google) já abre nela.
+  const { aplicarCor } = useCorEscola();
+  const corDaEscola = escolas.find((escola) => escola.codigo === codigoEscola)?.cor;
+  useEffect(() => {
+    if (corDaEscola) aplicarCor(corDaEscola);
+  }, [corDaEscola, aplicarCor]);
 
   useEffect(() => {
     setTheme("light");

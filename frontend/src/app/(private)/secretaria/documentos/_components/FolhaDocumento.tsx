@@ -1,9 +1,13 @@
 import { CSSProperties, forwardRef, ReactNode } from "react";
+import { useCorEscola } from "@/contexts/CorEscolaContext";
 
 /*
  * Folha A4 (794 × 1123 px a 96 dpi) dos documentos escolares. Estilos inline e
  * cores fixas de papel de propósito: a folha é clonada para a impressão e não
  * deve depender do tema (claro/escuro) nem de classes da página.
+ *
+ * A exceção é a cor da escola, que vem sempre do tom claro (papel). Ela vai em
+ * variáveis CSS no style da própria folha, que o clone da impressão leva junto.
  */
 
 export const LARGURA_FOLHA = 794;
@@ -16,9 +20,9 @@ export const COR = {
   apagado: "#94A3B8",
   borda: "#CBD5E1",
   bordaLeve: "#E2E8F0",
-  cabecalho: "#EEF2FB",
+  cabecalho: "var(--folha-cabecalho, #EEF2FB)",
   fundoLeve: "#F8FAFC",
-  primaria: "#1E4BC8",
+  primaria: "var(--folha-primaria, #1E4BC8)",
   erro: "#B42318",
 };
 
@@ -77,10 +81,17 @@ const FolhaDocumento = forwardRef<HTMLDivElement, FolhaDocumentoProps>(function 
   },
   ref,
 ) {
+  const { paleta } = useCorEscola().resolvida;
+  const coresDaEscola = {
+    "--folha-primaria": paleta.claro.primary,
+    "--folha-cabecalho": paleta.folhaCabecalho,
+  } as CSSProperties;
+
   return (
     <div
       ref={ref}
       style={{
+        ...coresDaEscola,
         width: LARGURA_FOLHA,
         minHeight: ALTURA_FOLHA,
         boxSizing: "border-box",

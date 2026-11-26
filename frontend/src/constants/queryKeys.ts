@@ -377,4 +377,8 @@ export const QUERY_KEYS = {
       [...QUERY_KEYS.produtos.all, "precos", modalidadeId] as const,
     precosPendentes: () => [...QUERY_KEYS.produtos.all, "precos", "pendentes"] as const,
   },
+  escola: {
+    all: ["escola"] as const,
+    atual: () => [...QUERY_KEYS.escola.all, "atual"] as const,
+  },
 } as const;

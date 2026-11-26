@@ -8,6 +8,7 @@ import AssessmentIcon from "@mui/icons-material/Assessment";
 import AnnouncementIcon from "@mui/icons-material/Announcement";
 import ForumIcon from "@mui/icons-material/Forum";
 import SchoolIcon from "@mui/icons-material/School";
+import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import ClassIcon from "@mui/icons-material/Class";
 import GroupsIcon from "@mui/icons-material/Groups";
 import ScheduleIcon from "@mui/icons-material/Schedule";
@@ -127,7 +128,7 @@ export const SECTION_CONFIG: Record<RoutesSectionEnum, { text: string; icon: Rea
 
 export const ROUTES: RouteConfig[] = [
   {
-    text: RouteLabelsEnum.HOME_DASHBOARD,
+    text: RouteLabelsEnum.INICIO,
     icon: <DashboardIcon fontSize="small" />,
     router: RoutesEnum.HOME,
     isShowMenu: true,
@@ -135,7 +136,7 @@ export const ROUTES: RouteConfig[] = [
     livre: true,
   },
   {
-    text: RouteLabelsEnum.HOME_DASHBOARD,
+    text: RouteLabelsEnum.INICIO,
     icon: <HomeIcon fontSize="small" />,
     router: RoutesEnum.HOME,
     isShowMenu: true,
@@ -151,7 +152,7 @@ export const ROUTES: RouteConfig[] = [
     livre: true,
   },
   {
-    text: RouteLabelsEnum.HOME_ADMIN,
+    text: RouteLabelsEnum.INICIO,
     icon: <DashboardIcon fontSize="small" />,
     router: RoutesEnum.HOME_ADMIN,
     isShowMenu: true,
@@ -506,7 +507,7 @@ export const ROUTES: RouteConfig[] = [
   // Este é o padrão do arquivo — CALENDARIO, COMUNICADOS, COMUNICACAO e
   // MATERIAIS_COMPLEMENTARES já aparecem uma vez por perfil acima.
   {
-    text: RouteLabelsEnum.HOME_DASHBOARD,
+    text: RouteLabelsEnum.INICIO,
     icon: <HomeIcon fontSize="small" />,
     router: RoutesEnum.HOME,
     isShowMenu: true,
@@ -682,12 +683,23 @@ export const ROUTES: RouteConfig[] = [
     roles: [UserRoleEnum.ADMIN],
   },
   {
+    // Sem página. Saiu do menu do topo, onde a tela Escola entrou no lugar dela;
+    // a entrada continua por causa do link Configurações do menu do avatar.
     text: RouteLabelsEnum.CONFIGURACOES,
     icon: <SettingsIcon fontSize="small" />,
     router: RoutesEnum.CONFIGURACOES,
-    isShowMenu: true,
+    isShowMenu: false,
     roles: [UserRoleEnum.ADMIN],
     livre: true,
+  },
+  {
+    // Nome e cor da escola (V129, docs/permissoes.md, D56). No menu do diretor,
+    // fica em Gestão Escolar.
+    text: RouteLabelsEnum.ESCOLA,
+    icon: <SchoolOutlinedIcon fontSize="small" />,
+    router: RoutesEnum.ESCOLA,
+    isShowMenu: true,
+    roles: [UserRoleEnum.ADMIN],
   },
   {
     text: RouteLabelsEnum.AULAS,
@@ -769,6 +781,15 @@ export const ROUTES: RouteConfig[] = [
     roles: [UserRoleEnum.DIRETOR],
     moduleMenu: RoutesModuleEnum.GESTAO_ESCOLAR,
     caption: "Calendário, bimestres e virada de ano",
+  },
+  {
+    text: RouteLabelsEnum.ESCOLA,
+    icon: <SchoolOutlinedIcon fontSize="small" />,
+    router: RoutesEnum.ESCOLA,
+    isShowMenu: true,
+    roles: [UserRoleEnum.DIRETOR],
+    moduleMenu: RoutesModuleEnum.GESTAO_ESCOLAR,
+    caption: "Nome e cor do sistema",
   },
   {
     text: RouteLabelsEnum.ACOMPANHAMENTO_PROFESSOR,
@@ -886,7 +907,7 @@ export const ROUTES: RouteConfig[] = [
   },
   // ========== ORIENTACAO ==========
   {
-    text: RouteLabelsEnum.HOME_DASHBOARD,
+    text: RouteLabelsEnum.INICIO,
     icon: <HomeIcon fontSize="small" />,
     router: RoutesEnum.HOME,
     isShowMenu: true,
@@ -1115,6 +1136,51 @@ export function getRoutesWithoutModule(
     vistos.add(route.router);
     return true;
   });
+}
+
+/** Um item do menu do topo: um link direto ou um módulo (menu suspenso). */
+export type ItemDoMenu =
+  | { tipo: "rota"; rota: RouteConfig }
+  | { tipo: "modulo"; modulo: MenuModule };
+
+// Ordem do menu, igual em todos os perfis: Início; o trabalho do perfil
+// (módulos e depois as telas, na ordem do ROUTES); comunicação; administração.
+const ROTAS_DE_INICIO: ReadonlySet<string> = new Set([RoutesEnum.HOME, RoutesEnum.HOME_ADMIN]);
+const ROTAS_DE_COMUNICACAO: readonly string[] = [RoutesEnum.COMUNICADOS, RoutesEnum.COMUNICACAO];
+const ROTAS_DE_ADMINISTRACAO: readonly string[] = [
+  RoutesEnum.USUARIOS,
+  RoutesEnum.GRUPOS_USUARIOS,
+  RoutesEnum.ESCOLA,
+];
+
+/**
+ * O menu do topo (e o do celular) já na ordem de exibição. A ordem é por grupo,
+ * e não a do array ROUTES: lá, as entradas que o ADMIN e o DIRETOR dividem vêm
+ * antes do Início do diretor. Secretaria e Financeiro não têm Início; a tela
+ * inicial deles é uma do grupo de trabalho.
+ */
+export function getMenuOrdenado(role: PerfilOuPerfis, pode: FiltroDeRota = TODAS): ItemDoMenu[] {
+  const rotas = getRoutesWithoutModule(role, pode);
+  const posicao = (lista: readonly string[], rota: RouteConfig) => lista.indexOf(rota.router);
+  const doGrupo = (lista: readonly string[]) =>
+    rotas
+      .filter((rota) => lista.includes(rota.router))
+      .sort((a, b) => posicao(lista, a) - posicao(lista, b));
+  const deTrabalho = rotas.filter(
+    (rota) =>
+      !ROTAS_DE_INICIO.has(rota.router) &&
+      !ROTAS_DE_COMUNICACAO.includes(rota.router) &&
+      !ROTAS_DE_ADMINISTRACAO.includes(rota.router),
+  );
+  const comoRota = (rota: RouteConfig): ItemDoMenu => ({ tipo: "rota", rota });
+
+  return [
+    ...rotas.filter((rota) => ROTAS_DE_INICIO.has(rota.router)).map(comoRota),
+    ...getMenuModules(role, pode).map((modulo): ItemDoMenu => ({ tipo: "modulo", modulo })),
+    ...deTrabalho.map(comoRota),
+    ...doGrupo(ROTAS_DE_COMUNICACAO).map(comoRota),
+    ...doGrupo(ROTAS_DE_ADMINISTRACAO).map(comoRota),
+  ];
 }
 
 /**

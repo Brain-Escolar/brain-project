@@ -1,8 +1,6 @@
 export enum RouteLabelsEnum {
-  // Home labels
-  HOME_DASHBOARD = "Página inicial",
+  // Home labels. O primeiro item do menu é "Início" em todos os perfis (INICIO, abaixo).
   HOME_ESTUDANTE = "Página do aluno",
-  HOME_ADMIN = "Home Admin",
 
   // Professor labels
   PROFESSORES = "Professores",
@@ -95,6 +93,7 @@ export enum RouteLabelsEnum {
   // Admin labels
   USUARIOS = "Usuários",
   CONFIGURACOES = "Configurações",
+  ESCOLA = "Escola",
   GRUPOS_USUARIOS = "Grupos de acesso",
   SEM_ACESSO = "Sem acesso",
 
