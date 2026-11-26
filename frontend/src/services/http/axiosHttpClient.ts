@@ -1,6 +1,10 @@
 import axios, { AxiosInstance, AxiosRequestConfig } from "axios";
 import { HttpClient, RequestOptions } from "./";
+import { logout } from "@/utils/auth";
 import { CABECALHO_ANO_LETIVO, lerAnoLetivoSelecionado } from "./anoLetivoSelecionado";
+
+/** Resposta do servidor quando o login foi desativado com a sessão aberta (D54). */
+const LOGIN_DESATIVADO = "LOGIN_DESATIVADO";
 
 export class AxiosHttpClient implements HttpClient {
   private readonly client: AxiosInstance;
@@ -31,6 +35,23 @@ export class AxiosHttpClient implements HttpClient {
         return config;
       },
       (error) => {
+        return Promise.reject(error);
+      },
+    );
+
+    // Login desativado com a sessão aberta: o servidor já recusa tudo, então
+    // a sessão acaba aqui, com o aviso na tela de login.
+    this.client.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (
+          typeof window !== "undefined" &&
+          axios.isAxiosError(error) &&
+          error.response?.status === 401 &&
+          error.response.data?.code === LOGIN_DESATIVADO
+        ) {
+          logout("/login?sessao=desativada");
+        }
         return Promise.reject(error);
       },
     );

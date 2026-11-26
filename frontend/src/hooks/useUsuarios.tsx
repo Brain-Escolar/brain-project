@@ -10,7 +10,7 @@ import { FiltroUsuariosParams, UsuarioDetalheResponse } from "@/services/domains
 
 /** Lista da tela de Usuários, paginada e filtrada no servidor. */
 export function useUsuarios(params: FiltroUsuariosParams) {
-  const { data, isLoading, isFetching, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.usuarios.list({ ...params }),
     queryFn: () => usuarioApi.listar(params),
     // Mantém a página anterior na tela enquanto a próxima carrega.
@@ -23,6 +23,7 @@ export function useUsuarios(params: FiltroUsuariosParams) {
     loading: isLoading,
     atualizando: isFetching,
     error: error ? "Erro ao carregar os usuários." : null,
+    refetch,
   };
 }
 
@@ -82,23 +83,30 @@ export function useUsuarioMutations() {
     onError: (error) => toast.error(mensagemDeErro(error, "Erro ao reativar o login.")),
   });
 
-  const reenviarVerificacao = useMutation({
+  const redefinirSenha = useMutation({
     retry: false,
-    mutationFn: (dadosPessoaisId: number) => usuarioApi.reenviarVerificacao(dadosPessoaisId),
-    onSuccess: () =>
-      toast.success("Enviamos um novo link de primeiro acesso para o e-mail pessoal."),
-    onError: (error) => toast.error(mensagemDeErro(error, "Erro ao reenviar a verificação.")),
-  });
-
-  const enviarRedefinicao = useMutation({
-    retry: false,
-    mutationFn: (dadosPessoaisId: number) => usuarioApi.enviarRedefinicao(dadosPessoaisId),
-    onSuccess: () => toast.success("Enviamos o link de redefinição para o e-mail pessoal."),
+    mutationFn: (dadosPessoaisId: number) => usuarioApi.redefinirSenha(dadosPessoaisId),
+    onSuccess: () => toast.success("Enviamos o link de senha para o e-mail pessoal."),
     onError: (error) =>
       toast.error(mensagemDeErro(error, "Erro ao enviar a redefinição de senha.")),
   });
 
-  return { desativar, reativar, reenviarVerificacao, enviarRedefinicao };
+  return { desativar, reativar, redefinirSenha };
+}
+
+/** Cadastra ou corrige o e-mail pessoal. O login não muda; um link pendente deixa de valer. */
+export function useAlterarEmailPessoal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: ({ dadosPessoaisId, email }: { dadosPessoaisId: number; email: string }) =>
+      usuarioApi.alterarEmailPessoal(dadosPessoaisId, email),
+    onSuccess: (detalhe) => {
+      queryClient.setQueryData(QUERY_KEYS.usuarios.detail(detalhe.dadosPessoaisId), detalhe);
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.usuarios.all });
+      toast.success("E-mail pessoal atualizado.");
+    },
+  });
 }
 
 /** Seção "Acesso efetivo": só busca quando quem vê tem o controle. */

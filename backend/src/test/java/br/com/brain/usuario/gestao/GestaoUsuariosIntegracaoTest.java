@@ -17,6 +17,7 @@ import br.com.brain.permissao.dto.AtualizacaoGrupoUsuarioDto;
 import br.com.brain.permissao.dto.CadastroGrupoUsuarioDto;
 import br.com.brain.permissao.dto.AdicaoMembrosDto;
 import br.com.brain.usuario.UsuarioService;
+import br.com.brain.usuario.gestao.dto.AlteracaoEmailPessoalDto;
 import br.com.brain.usuario.gestao.dto.FiltroUsuariosDto;
 import br.com.brain.usuario.gestao.dto.GrupoDoUsuarioDto;
 import br.com.brain.usuario.gestao.dto.UsuarioListaDto;
@@ -25,6 +26,7 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,8 +47,9 @@ import static org.mockito.Mockito.verify;
 
 /**
  * Tela de Usuários, fatia 1 (docs/permissoes.md, seção 8.7): lista, alcance
- * (RU1, RU2), controle de login e motivo da desativação (RU8). Cada teste roda
- * numa transação desfeita no fim.
+ * (RU1, RU2), controle de login e motivo da desativação (RU8). Depois, as
+ * ações de login (D53 a D55): ações na linha, redefinição única, e-mail
+ * pessoal e último acesso. Cada teste roda numa transação desfeita no fim.
  */
 @SpringBootTest
 @Transactional
@@ -72,6 +75,14 @@ class GestaoUsuariosIntegracaoTest {
 
     @MockitoBean
     private EmailService emailService;
+
+    /** Quem vê a lista. DIRETOR, e não ADMIN, para não contar no RU7. */
+    private DadosAutenticacao gestor;
+
+    @BeforeEach
+    void criarGestor() {
+        gestor = login("Gestor", PerfilNome.DIRETOR);
+    }
 
     // ------------------------------------------------------------ lista
 
@@ -251,35 +262,144 @@ class GestaoUsuariosIntegracaoTest {
     // ------------------------------------------------------------ e-mails
 
     @Test
-    @DisplayName("sem e-mail pessoal, a redefinição pela gestão é bloqueada")
+    @DisplayName("sem e-mail pessoal, a redefinição pela gestão é bloqueada, mas o e-mail pode ser cadastrado")
     void redefinicaoSemEmailPessoal() {
         var diretor = login("Diretora", PerfilNome.DIRETOR);
         var professor = login("Professor", PerfilNome.PROFESSOR);
         professor.getDadosPessoais().setEmail(" ");
 
-        assertThat(service.detalhar(idDe(professor), diretor).acoes().enviarRedefinicao()).isFalse();
+        var acoes = service.detalhar(idDe(professor), diretor).acoes();
+        assertThat(acoes.redefinirSenha()).isFalse();
+        assertThat(acoes.alterarEmailPessoal()).isTrue();
         assertThat(service.detalhar(idDe(professor), diretor).emailPessoalMascarado()).isNull();
-        assertThatThrownBy(() -> service.enviarRedefinicao(idDe(professor), diretor))
+        assertThatThrownBy(() -> service.redefinirSenha(idDe(professor), diretor))
                 .hasMessageContaining("e-mail pessoal");
         verify(emailService, never()).enviarEmailLinkSenha(anyString(), anyString(), anyString(), anyString(),
                 anyBoolean(), anyString());
     }
 
     @Test
-    @DisplayName("a redefinição vai para o e-mail pessoal, e o reenvio da verificação só vale para quem não verificou")
-    void enviosDeSenha() {
+    @DisplayName("redefinir senha manda o link certo: redefinição a quem já entra, primeiro acesso a quem não verificou (D53)")
+    void redefinirEscolheOLink() {
         var diretor = login("Diretora", PerfilNome.DIRETOR);
         var professor = login("Professor", PerfilNome.PROFESSOR);
-        var pessoal = professor.getDadosPessoais().getEmail();
+        var novato = login("Novato", PerfilNome.PROFESSOR);
+        novato.setVerificado(false);
+        novato.setAtivo(false);
 
-        service.enviarRedefinicao(idDe(professor), diretor);
+        service.redefinirSenha(idDe(professor), diretor);
+        service.redefinirSenha(idDe(novato), diretor);
 
-        verify(emailService, timeout(2000)).enviarEmailLinkSenha(anyString(), eq(pessoal), eq(professor.getEmail()), anyString(),
-                eq(false), eq("1 hora"));
+        verify(emailService, timeout(2000)).enviarEmailLinkSenha(anyString(), eq(professor.getDadosPessoais().getEmail()),
+                eq(professor.getEmail()), anyString(), eq(false), eq("1 hora"));
+        verify(emailService, timeout(2000)).enviarEmailLinkSenha(anyString(), eq(novato.getDadosPessoais().getEmail()),
+                eq(novato.getEmail()), anyString(), eq(true), eq("72 horas"));
         assertThat(professor.getTokenSenha()).isNotNull();
-        assertThatThrownBy(() -> service.reenviarVerificacao(idDe(professor), diretor))
-                .hasMessageContaining("já foi verificado");
+        assertThat(service.detalhar(idDe(novato), diretor).acoes().redefinirSenha()).isTrue();
         assertThat(service.detalhar(idDe(professor), diretor).emailPessoalMascarado()).startsWith("pe").endsWith("@pessoal.test");
+    }
+
+    @Test
+    @DisplayName("login desativado não recebe link de senha")
+    void desativadoNaoRedefine() {
+        var diretor = login("Diretora", PerfilNome.DIRETOR);
+        var professor = login("Professor", PerfilNome.PROFESSOR);
+        service.desativar(idDe(professor), diretor);
+
+        assertThat(service.detalhar(idDe(professor), diretor).acoes().redefinirSenha()).isFalse();
+        assertThatThrownBy(() -> service.redefinirSenha(idDe(professor), diretor))
+                .hasMessageContaining("Reative o login");
+    }
+
+    // ------------------------------------------------------------ e-mail pessoal
+
+    @Test
+    @DisplayName("corrigir o e-mail pessoal troca o destino dos links, invalida o link pendente e não mexe no login")
+    void alteraEmailPessoal() {
+        var diretor = login("Diretora", PerfilNome.DIRETOR);
+        var professor = login("Professor", PerfilNome.PROFESSOR);
+        var loginAntes = professor.getEmail();
+        service.redefinirSenha(idDe(professor), diretor);
+        assertThat(professor.getTokenSenha()).isNotNull();
+        var novo = "novo-" + marca().toLowerCase() + "@gmail.test";
+
+        var detalhe = service.alterarEmailPessoal(idDe(professor), new AlteracaoEmailPessoalDto("  " + novo + " "),
+                diretor);
+
+        var salvo = loginRepository.findByDadosPessoaisId(idDe(professor)).orElseThrow();
+        assertThat(salvo.getDadosPessoais().getEmail()).isEqualTo(novo);
+        assertThat(salvo.getTokenSenha()).isNull();
+        assertThat(salvo.getEmail()).isEqualTo(loginAntes);
+        assertThat(detalhe.emailPessoalMascarado()).startsWith("no").endsWith("@gmail.test");
+    }
+
+    @Test
+    @DisplayName("o e-mail pessoal não repete o de outra pessoa nem o atual")
+    void emailPessoalRepetido() {
+        var diretor = login("Diretora", PerfilNome.DIRETOR);
+        var professor = login("Professor", PerfilNome.PROFESSOR);
+        var outra = login("Outra", PerfilNome.PROFESSOR);
+
+        assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(professor),
+                new AlteracaoEmailPessoalDto(outra.getDadosPessoais().getEmail().toUpperCase()), diretor))
+                .hasMessageContaining("outra pessoa");
+        assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(professor),
+                new AlteracaoEmailPessoalDto(professor.getDadosPessoais().getEmail()), diretor))
+                .hasMessageContaining("já é o e-mail pessoal");
+    }
+
+    @Test
+    @DisplayName("o e-mail pessoal segue as travas do login: o próprio, o alcance e o controle")
+    void emailPessoalComTravas() {
+        var diretor = login("Diretora", PerfilNome.DIRETOR);
+        var admin = login("Admin", PerfilNome.ADMIN);
+        var secretaria = login("Secretária", PerfilNome.SECRETARIO);
+        var professor = login("Professor", PerfilNome.PROFESSOR);
+        var dados = new AlteracaoEmailPessoalDto("qualquer-" + marca().toLowerCase() + "@gmail.test");
+
+        assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(diretor), dados, diretor))
+                .isInstanceOf(ErrosSistema.AcessoNegadoException.class);
+        assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(admin), dados, diretor))
+                .isInstanceOf(ErrosSistema.AcessoNegadoException.class);
+        assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(professor), dados, secretaria))
+                .isInstanceOf(ErrosSistema.AcessoNegadoException.class);
+        assertThat(service.detalhar(idDe(professor), secretaria).acoes().alterarEmailPessoal()).isFalse();
+    }
+
+    // ------------------------------------------------------------ lista e último acesso
+
+    @Test
+    @DisplayName("a linha da lista traz as ações de quem vê, com o mesmo bloqueio do detalhe (D53)")
+    void acoesNaLinha() {
+        var marca = marca();
+        var professor = login("Professor " + marca, PerfilNome.PROFESSOR);
+        var desativado = login("Desativado " + marca, PerfilNome.PROFESSOR);
+        service.desativar(idDe(desativado), gestor);
+        var secretaria = login("Secretária " + marca, PerfilNome.SECRETARIO);
+
+        var linhaProfessor = linha(professor);
+        assertThat(linhaProfessor.acoes().redefinirSenha()).isTrue();
+        assertThat(linhaProfessor.acoes().desativar()).isTrue();
+        assertThat(linhaProfessor.emailPessoalMascarado()).endsWith("@pessoal.test");
+        assertThat(linha(desativado).acoes().reativar()).isTrue();
+        assertThat(linha(desativado).acoes().redefinirSenha()).isFalse();
+        assertThat(linha(gestor).acoes().bloqueio()).contains("próprio acesso");
+
+        var vistaPelaSecretaria = service.listar(filtro(professor.getEmail(), null, null), PAGINA, secretaria)
+                .getContent().getFirst().acoes();
+        assertThat(vistaPelaSecretaria.bloqueio()).contains("não alterá-lo");
+    }
+
+    @Test
+    @DisplayName("o último acesso aparece na lista e no detalhe; quem não entrou fica sem registro (D55)")
+    void ultimoAcesso() {
+        var professor = login("Professor", PerfilNome.PROFESSOR);
+        assertThat(linha(professor).ultimoAcesso()).isNull();
+
+        usuarioService.registrarAcesso(professor);
+
+        assertThat(linha(professor).ultimoAcesso()).isNotNull();
+        assertThat(service.detalhar(idDe(professor), gestor).ultimoAcesso()).isNotNull();
     }
 
     @Test
@@ -293,7 +413,7 @@ class GestaoUsuariosIntegracaoTest {
     // ------------------------------------------------------------ apoio
 
     private java.util.List<String> nomes(FiltroUsuariosDto filtro) {
-        return service.listar(filtro, PAGINA).getContent().stream().map(UsuarioListaDto::nome).toList();
+        return service.listar(filtro, PAGINA, gestor).getContent().stream().map(UsuarioListaDto::nome).toList();
     }
 
     private static FiltroUsuariosDto filtro(String busca, PerfilNome perfil, Long grupoId) {
@@ -301,7 +421,7 @@ class GestaoUsuariosIntegracaoTest {
     }
 
     private UsuarioListaDto linha(DadosAutenticacao login) {
-        return service.listar(filtro(login.getEmail(), null, null), PAGINA).getContent().getFirst();
+        return service.listar(filtro(login.getEmail(), null, null), PAGINA, gestor).getContent().getFirst();
     }
 
     private static String marca() {

@@ -4,6 +4,7 @@ import br.com.brain.aluno.AlunoRepository;
 import br.com.brain.autenticacao.DadosAutenticacao;
 import br.com.brain.autenticacao.DadosAutenticacaoRepository;
 import br.com.brain.autenticacao.MotivoDesativacao;
+import br.com.brain.dadosPessoais.DadosPessoaisRepository;
 import br.com.brain.enums.PerfilNome;
 import br.com.brain.exception.ErrosSistema;
 import br.com.brain.permissao.ControlesDeGestao;
@@ -17,6 +18,7 @@ import br.com.brain.usuario.LinkDeSenhaService;
 import br.com.brain.usuario.gestao.dto.AcessoDoPerfilDto;
 import br.com.brain.usuario.gestao.dto.AcessoEfetivoDto;
 import br.com.brain.usuario.gestao.dto.AcoesLoginDto;
+import br.com.brain.usuario.gestao.dto.AlteracaoEmailPessoalDto;
 import br.com.brain.usuario.gestao.dto.FiltroUsuariosDto;
 import br.com.brain.usuario.gestao.dto.GrupoDoUsuarioDto;
 import br.com.brain.usuario.gestao.dto.GrupoFiltroDto;
@@ -54,6 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GestaoUsuariosService {
 
     private final DadosAutenticacaoRepository loginRepository;
+    private final DadosPessoaisRepository dadosPessoaisRepository;
     private final GrupoUsuarioMembroRepository membroRepository;
     private final GrupoUsuarioRepository grupoRepository;
     private final AlunoRepository alunoRepository;
@@ -66,14 +69,17 @@ public class GestaoUsuariosService {
 
     // ------------------------------------------------------------- leitura
 
+    /** Cada linha leva as ações de quem vê, para o menu da linha (D53). */
     @Transactional(readOnly = true)
-    public Page<UsuarioListaDto> listar(FiltroUsuariosDto filtro, Pageable pageable) {
+    public Page<UsuarioListaDto> listar(FiltroUsuariosDto filtro, Pageable pageable, DadosAutenticacao quemVe) {
         var pagina = loginRepository.findAll(FiltrosUsuarios.de(filtro), pageable);
         var ids = pagina.getContent().stream().map(login -> login.getDadosPessoais().getId()).toList();
         Map<Long, List<VinculoDeGrupo>> vinculos = ids.isEmpty() ? Map.of()
                 : membroRepository.findVinculosDe(ids).stream()
                         .collect(Collectors.groupingBy(VinculoDeGrupo::dadosPessoaisId));
-        return pagina.map(login -> linha(login, vinculos.getOrDefault(login.getDadosPessoais().getId(), List.of())));
+        var gerencia = acesso.temControle(quemVe, ControlesDeGestao.LOGIN_GERENCIAR);
+        return pagina.map(login -> linha(login, vinculos.getOrDefault(login.getDadosPessoais().getId(), List.of()),
+                acoes(login, quemVe, gerencia)));
     }
 
     /** Grupos normais, para o filtro da lista. Os individuais não são grupos para quem vê (D18). */
@@ -92,7 +98,8 @@ public class GestaoUsuariosService {
         var perfis = AcessoGestaoUsuarios.perfis(login);
         return new UsuarioDetalheDto(pessoa.getId(), pessoa.getNome(), pessoa.getNomeSocial(), login.getEmail(),
                 mascarar(LinkDeSenhaService.emailPessoal(login)), ordenados(perfis), login.getSituacao(),
-                login.getMotivoDesativacao(), origens(pessoa.getId()), acoes(login, quemVe),
+                login.getMotivoDesativacao(), login.getUltimoAcesso(), origens(pessoa.getId()),
+                acoes(login, quemVe, acesso.temControle(quemVe, ControlesDeGestao.LOGIN_GERENCIAR)),
                 new SecoesDto(acesso.temControle(quemVe, ControlesDeGestao.ACESSOS_VER),
                         acesso.temControle(quemVe, ControlesDeGestao.PERFIS_GERENCIAR)),
                 perfisDeFuncao(login, quemVe));
@@ -168,32 +175,46 @@ public class GestaoUsuariosService {
         return detalhar(dadosPessoaisId, quem);
     }
 
-    /** Novo link de primeiro acesso, que define a senha e verifica o login (D48). */
+    /**
+     * Link de senha para o e-mail pessoal, o certo para a situação (D53): quem
+     * ainda não verificou recebe o de primeiro acesso (72 horas), que também
+     * verifica; quem já entra, o de redefinição (1 hora). Como no "Esqueci a
+     * senha", só que a gestão escolhe a pessoa. Sem e-mail pessoal, bloqueia.
+     */
     @Transactional
-    public void reenviarVerificacao(Long dadosPessoaisId, DadosAutenticacao quem) {
-        var login = buscarParaAgir(dadosPessoaisId, quem);
-        if (login.getMotivoDesativacao() != null) {
-            throw ErrosSistema.OperacaoInvalidaException.com("Reative o login antes de reenviar a verificação.");
-        }
-        if (Boolean.TRUE.equals(login.getVerificado())) {
-            throw ErrosSistema.OperacaoInvalidaException.com(
-                    "Este login já foi verificado. Para trocar a senha, envie a redefinição.");
-        }
-        linkDeSenhaService.enviar(login, LinkDeSenhaService.Finalidade.DEFINIR);
-    }
-
-    /** Link de redefinição para o e-mail pessoal. Sem e-mail pessoal, bloqueia. */
-    @Transactional
-    public void enviarRedefinicao(Long dadosPessoaisId, DadosAutenticacao quem) {
+    public void redefinirSenha(Long dadosPessoaisId, DadosAutenticacao quem) {
         var login = buscarParaAgir(dadosPessoaisId, quem);
         if (login.getMotivoDesativacao() != null) {
             throw ErrosSistema.OperacaoInvalidaException.com("Reative o login antes de enviar a redefinição de senha.");
         }
-        if (!Boolean.TRUE.equals(login.getVerificado())) {
-            throw ErrosSistema.OperacaoInvalidaException.com(
-                    "Este login ainda não foi verificado. Reenvie a verificação, que já leva a pessoa a definir a senha.");
+        linkDeSenhaService.enviar(login, Boolean.TRUE.equals(login.getVerificado())
+                ? LinkDeSenhaService.Finalidade.REDEFINIR
+                : LinkDeSenhaService.Finalidade.DEFINIR);
+    }
+
+    /**
+     * Cadastra ou corrige o e-mail pessoal, para onde vão os links de senha
+     * (D53). É o mesmo campo do cadastro de origem, e o login não muda: a
+     * pessoa continua entrando com o mesmo e-mail de login. Um link pendente
+     * deixa de valer, porque foi para o endereço antigo.
+     */
+    @Transactional
+    public UsuarioDetalheDto alterarEmailPessoal(Long dadosPessoaisId, AlteracaoEmailPessoalDto dados,
+            DadosAutenticacao quem) {
+        var login = buscarParaAgir(dadosPessoaisId, quem);
+        var pessoa = login.getDadosPessoais();
+        var novo = dados.email().trim();
+        if (novo.equalsIgnoreCase(LinkDeSenhaService.emailPessoal(login))) {
+            throw ErrosSistema.OperacaoInvalidaException.com("Este já é o e-mail pessoal da pessoa.");
         }
-        linkDeSenhaService.enviar(login, LinkDeSenhaService.Finalidade.REDEFINIR);
+        // dados_pessoais.email é único (V31).
+        if (dadosPessoaisRepository.existsByEmailIgnoreCaseAndIdNot(novo, pessoa.getId())) {
+            throw ErrosSistema.OperacaoInvalidaException.com("Este e-mail já está no cadastro de outra pessoa.");
+        }
+        pessoa.setEmail(novo);
+        login.resetarTokenSenha();
+        loginRepository.save(login);
+        return detalhar(dadosPessoaisId, quem);
     }
 
     // ------------------------------------------------------------- regras
@@ -233,9 +254,10 @@ public class GestaoUsuariosService {
         }
     }
 
-    private AcoesLoginDto acoes(DadosAutenticacao login, DadosAutenticacao quemVe) {
+    /** gerencia: se quem vê tem USUARIO.LOGIN.GERENCIAR, calculado uma vez por página na lista. */
+    private static AcoesLoginDto acoes(DadosAutenticacao login, DadosAutenticacao quemVe, boolean gerencia) {
         String bloqueio = null;
-        if (!acesso.temControle(quemVe, ControlesDeGestao.LOGIN_GERENCIAR)) {
+        if (!gerencia) {
             bloqueio = "Você pode ver este login, mas não alterá-lo.";
         } else if (AcessoGestaoUsuarios.ehOProprio(quemVe, login.getDadosPessoais().getId())) {
             bloqueio = AcessoGestaoUsuarios.MOTIVO_PROPRIO;
@@ -247,13 +269,12 @@ public class GestaoUsuariosService {
             return new AcoesLoginDto(false, false, false, false, bloqueio);
         }
         var motivo = login.getMotivoDesativacao();
-        var verificado = Boolean.TRUE.equals(login.getVerificado());
         var temEmail = LinkDeSenhaService.emailPessoal(login) != null;
         return new AcoesLoginDto(
                 motivo != MotivoDesativacao.ADMINISTRATIVA,
                 motivo == MotivoDesativacao.ADMINISTRATIVA,
-                motivo == null && !verificado && temEmail,
-                motivo == null && verificado && temEmail,
+                motivo == null && temEmail,
+                true,
                 null);
     }
 
@@ -304,7 +325,7 @@ public class GestaoUsuariosService {
                 .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Usuário", dadosPessoaisId));
     }
 
-    private UsuarioListaDto linha(DadosAutenticacao login, List<VinculoDeGrupo> vinculos) {
+    private UsuarioListaDto linha(DadosAutenticacao login, List<VinculoDeGrupo> vinculos, AcoesLoginDto acoes) {
         var pessoa = login.getDadosPessoais();
         var perfis = AcessoGestaoUsuarios.perfis(login);
 
@@ -323,8 +344,9 @@ public class GestaoUsuariosService {
                 .toList();
 
         return new UsuarioListaDto(pessoa.getId(), pessoa.getNome(), pessoa.getNomeSocial(), login.getEmail(),
-                ordenados(perfis), grupos, ordenados(comIndividual), semAcesso, login.getSituacao(),
-                login.getMotivoDesativacao());
+                ordenados(perfis), grupos, ordenados(comIndividual), semAcesso,
+                mascarar(LinkDeSenhaService.emailPessoal(login)), login.getSituacao(), login.getMotivoDesativacao(),
+                login.getUltimoAcesso(), acoes);
     }
 
     private List<OrigemCadastroDto> origens(Long dadosPessoaisId) {

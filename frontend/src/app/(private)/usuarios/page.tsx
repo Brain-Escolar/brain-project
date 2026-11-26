@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import NextLink from "next/link";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Alert,
+  Avatar,
   Box,
-  Chip,
-  FormControlLabel,
+  Button,
+  CircularProgress,
+  Divider,
+  IconButton,
   InputAdornment,
-  Link,
+  ListItemIcon,
+  ListItemText,
+  Menu,
   MenuItem,
   Paper,
-  Skeleton,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -21,38 +24,62 @@ import {
   TablePagination,
   TableRow,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import SearchIcon from "@mui/icons-material/Search";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import LockResetIcon from "@mui/icons-material/LockReset";
+import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
+import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
+import { toast } from "react-toastify";
+import Badge from "@/components/badge";
+import BrainDropdownField from "@/components/brainForms/_base/brainDropdownField/brainDropdownField";
 import PageScaffold from "@/components/pageScaffold/PageScaffold";
+import BrainResultNotFound from "@/components/resultNotFound/resultNotFound";
 import { RoutesEnum } from "@/enums";
 import { PerfilNomeEnum } from "@/enums/PerfilNomeEnum";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { mensagemDeErro } from "@/hooks/useDocumentoMutations";
 import { useGruposParaFiltro, useUsuarios } from "@/hooks/useUsuarios";
 import { SituacaoLogin, UsuarioListaResponse } from "@/services/domains/usuario";
+import { iniciais } from "@/utils/utils";
 import { PERFIS_COM_GRUPO, nomeDoPerfil } from "../grupos-usuarios/perfisDeGrupo";
-import { ChipSituacao, NOME_SITUACAO } from "./situacaoLogin";
+import { AcaoLogin, DialogoAcaoLogin, motivoSemRedefinir } from "./acoesLogin";
+import { exportarUsuarios } from "./exportarUsuarios";
+import { BadgeSituacao, NOME_SITUACAO, partesDataHora, ultimoAcessoPorExtenso } from "./situacaoLogin";
+import * as S from "./styles";
 
-const TAMANHO_PAGINA = 20;
+/** Espera entre a digitação e a chamada à API. */
+const DEBOUNCE_MS = 350;
+/** Opções de tamanho de página oferecidas no rodapé da tabela. */
+const LINHAS_POR_PAGINA = [10, 25, 50];
 const PERFIS_DO_FILTRO: PerfilNomeEnum[] = [PerfilNomeEnum.ADMIN, ...PERFIS_COM_GRUPO];
 const SITUACOES: SituacaoLogin[] = ["ATIVO", "AGUARDANDO_VERIFICACAO", "DESATIVADO"];
+/** Colunas que somem no celular; os perfis passam para baixo do e-mail. */
+const SO_TELA_LARGA = { display: { xs: "none", sm: "table-cell" } } as const;
 
-/**
- * Tela de Usuários (docs/permissoes.md, seção 9.8): uma linha por pessoa com
- * login, com perfis, grupos e situação do login. Responde quem está em qual
- * grupo, quem ficou sem acesso num perfil e quem tem acesso individual.
- */
+/** Lista de quem tem login na escola (docs/permissoes.md, seção 9.8). */
 export default function UsuariosPage() {
+  const router = useRouter();
   const [busca, setBusca] = useState("");
-  const buscaAplicada = useDebouncedValue(busca.trim(), 400);
-  const [perfil, setPerfil] = useState<PerfilNomeEnum | "">("");
-  const [grupoId, setGrupoId] = useState<number | "">("");
-  const [situacao, setSituacao] = useState<SituacaoLogin | "">("");
+  const buscaAplicada = useDebouncedValue(busca.trim(), DEBOUNCE_MS);
+  const [perfil, setPerfil] = useState<PerfilNomeEnum | undefined>();
+  const [grupoId, setGrupoId] = useState<number | undefined>();
+  const [situacao, setSituacao] = useState<SituacaoLogin | undefined>();
   const [semAcesso, setSemAcesso] = useState(false);
   const [comAcessoIndividual, setComAcessoIndividual] = useState(false);
   const [pagina, setPagina] = useState(0);
+  const [linhasPorPagina, setLinhasPorPagina] = useState(LINHAS_POR_PAGINA[0]);
+  const [acaoNaLinha, setAcaoNaLinha] = useState<{
+    usuario: UsuarioListaResponse;
+    acao: AcaoLogin;
+  } | null>(null);
+  const [exportando, setExportando] = useState(false);
   const grupos = useGruposParaFiltro();
 
   const gruposDoFiltro = useMemo(
@@ -60,257 +87,508 @@ export default function UsuariosPage() {
     [grupos, perfil],
   );
 
-  const { usuarios, total, loading, atualizando, error } = useUsuarios({
+  const filtro = {
     busca: buscaAplicada || undefined,
-    perfil: perfil || undefined,
-    grupoId: grupoId === "" ? undefined : grupoId,
-    situacao: situacao || undefined,
+    perfil,
+    grupoId,
+    situacao,
     semAcesso: semAcesso || undefined,
     comAcessoIndividual: comAcessoIndividual || undefined,
+  };
+  const { usuarios, total, loading, atualizando, error, refetch } = useUsuarios({
+    ...filtro,
     page: pagina,
-    size: TAMANHO_PAGINA,
+    size: linhasPorPagina,
   });
 
+  async function exportar() {
+    setExportando(true);
+    try {
+      const quantos = await exportarUsuarios(filtro);
+      toast.success(`${quantos} ${quantos === 1 ? "usuário exportado" : "usuários exportados"}.`);
+    } catch (e) {
+      toast.error(mensagemDeErro(e, "Erro ao exportar os usuários."));
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  // Qualquer mudança de critério invalida a página atual.
   useEffect(
     () => setPagina(0),
     [buscaAplicada, perfil, grupoId, situacao, semAcesso, comAcessoIndividual],
   );
 
-  // Trocar o perfil tira o grupo de outro perfil do filtro.
+  // Trocar o perfil tira do filtro o grupo de outro perfil.
   useEffect(() => {
-    if (grupoId !== "" && !gruposDoFiltro.some((g) => g.id === grupoId)) setGrupoId("");
+    if (grupoId != null && !gruposDoFiltro.some((g) => g.id === grupoId)) setGrupoId(undefined);
   }, [gruposDoFiltro, grupoId]);
 
-  const filtrando =
-    !!buscaAplicada || !!perfil || grupoId !== "" || !!situacao || semAcesso || comAcessoIndividual;
+  const temCriterio =
+    busca.trim() !== "" ||
+    perfil != null ||
+    grupoId != null ||
+    situacao != null ||
+    semAcesso ||
+    comAcessoIndividual;
+
+  function limparFiltros() {
+    setBusca("");
+    setPerfil(undefined);
+    setGrupoId(undefined);
+    setSituacao(undefined);
+    setSemAcesso(false);
+    setComAcessoIndividual(false);
+  }
+
+  const abrir = (usuario: UsuarioListaResponse) =>
+    router.push(`${RoutesEnum.USUARIOS}/${usuario.dadosPessoaisId}`);
 
   return (
     <PageScaffold
       title="Usuários"
-      description="Quem tem login na escola, com os perfis, os grupos e a situação de cada um. Pessoas são cadastradas nas telas de cada área."
+      description="Consulte quem tem login na escola e gerencie o acesso de cada pessoa."
     >
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 1.5,
-          mb: 2,
-          alignItems: "center",
-        }}
-      >
-        <TextField
-          size="small"
-          placeholder="Buscar por nome, nome social ou e-mail"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          sx={{ minWidth: { xs: "100%", sm: 320 } }}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            },
-            htmlInput: { "aria-label": "Buscar usuários" },
-          }}
-        />
-        <TextField
-          select
-          size="small"
-          label="Perfil"
-          value={perfil}
-          onChange={(e) => setPerfil(e.target.value as PerfilNomeEnum | "")}
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value="">Todos os perfis</MenuItem>
-          {PERFIS_DO_FILTRO.map((p) => (
-            <MenuItem key={p} value={p}>
-              {nomeDoPerfil(p)}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label="Grupo"
-          value={grupoId}
-          onChange={(e) => setGrupoId(e.target.value === "" ? "" : Number(e.target.value))}
-          sx={{ minWidth: 220 }}
-        >
-          <MenuItem value="">Todos os grupos</MenuItem>
-          {gruposDoFiltro.map((g) => (
-            <MenuItem key={g.id} value={g.id}>
-              {g.nome}
-              {!perfil && ` · ${nomeDoPerfil(g.perfil)}`}
-              {!g.ativo && " (inativo)"}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label="Situação do login"
-          value={situacao}
-          onChange={(e) => setSituacao(e.target.value as SituacaoLogin | "")}
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value="">Todas</MenuItem>
-          {SITUACOES.map((s) => (
-            <MenuItem key={s} value={s}>
-              {NOME_SITUACAO[s]}
-            </MenuItem>
-          ))}
-        </TextField>
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={semAcesso}
-              onChange={(e) => setSemAcesso(e.target.checked)}
-            />
-          }
-          label="Sem acesso em algum perfil"
-        />
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={comAcessoIndividual}
-              onChange={(e) => setComAcessoIndividual(e.target.checked)}
-            />
-          }
-          label="Com acesso individual"
-        />
-      </Box>
+      <S.Stack>
+        <S.FiltrosCard>
+          <S.FiltrosHeader>
+            <S.FiltrosResumo>
+              {loading
+                ? "Carregando usuários..."
+                : `${total} ${total === 1 ? "usuário" : "usuários"}`}
+            </S.FiltrosResumo>
+            <S.FiltrosAcoes>
+              {temCriterio && (
+                <S.LinkButton type="button" onClick={limparFiltros}>
+                  Limpar filtros
+                </S.LinkButton>
+              )}
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={
+                  exportando ? <CircularProgress size={16} /> : <FileDownloadOutlinedIcon />
+                }
+                onClick={exportar}
+                disabled={exportando || loading || total === 0}
+              >
+                {exportando ? "Exportando..." : "Exportar"}
+              </Button>
+            </S.FiltrosAcoes>
+          </S.FiltrosHeader>
 
-      {error && <Alert severity="error">{error}</Alert>}
+          <TextField
+            fullWidth
+            size="small"
+            placeholder="Nome, nome social ou e-mail..."
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              },
+              htmlInput: { "aria-label": "Buscar usuários" },
+            }}
+          />
 
-      {loading ? (
-        <Skeleton variant="rounded" height={320} />
-      ) : (
-        <TableContainer
-          component={Paper}
-          variant="outlined"
-          aria-busy={atualizando}
-          sx={{ opacity: atualizando ? 0.6 : 1, transition: "opacity 150ms" }}
-        >
-          <Table size="small" aria-label="Usuários">
-            <TableHead>
-              <TableRow>
-                <TableCell>Nome</TableCell>
-                <TableCell>Perfis</TableCell>
-                <TableCell>Grupos</TableCell>
-                <TableCell>Login</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {usuarios.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4}>
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-                      {filtrando
-                        ? "Ninguém encontrado com esses filtros."
-                        : "Nenhuma pessoa com login ainda."}
-                    </Typography>
+          <S.FiltroRow>
+            <BrainDropdownField<PerfilNomeEnum>
+              label="Perfil"
+              placeholder="Todos"
+              value={perfil}
+              onChange={(v) => setPerfil(v ?? undefined)}
+              options={PERFIS_DO_FILTRO.map((p) => ({ key: p, value: nomeDoPerfil(p) }))}
+            />
+            <BrainDropdownField<number>
+              label="Grupo"
+              placeholder="Todos"
+              value={grupoId}
+              onChange={(v) => setGrupoId(v ?? undefined)}
+              options={gruposDoFiltro.map((g) => ({
+                key: g.id,
+                value: `${g.nome}${perfil ? "" : ` · ${nomeDoPerfil(g.perfil)}`}${
+                  g.ativo ? "" : " (inativo)"
+                }`,
+              }))}
+            />
+            <BrainDropdownField<SituacaoLogin>
+              label="Situação do login"
+              placeholder="Todas"
+              value={situacao}
+              onChange={(v) => setSituacao(v ?? undefined)}
+              options={SITUACOES.map((s) => ({ key: s, value: NOME_SITUACAO[s] }))}
+            />
+          </S.FiltroRow>
+
+          <S.AtalhoRow>
+            <S.AtalhoChip
+              type="button"
+              $ativo={semAcesso}
+              aria-pressed={semAcesso}
+              onClick={() => setSemAcesso((atual) => !atual)}
+            >
+              <WarningAmberIcon />
+              Sem acesso em algum perfil
+            </S.AtalhoChip>
+            <S.AtalhoChip
+              type="button"
+              $ativo={comAcessoIndividual}
+              aria-pressed={comAcessoIndividual}
+              onClick={() => setComAcessoIndividual((atual) => !atual)}
+            >
+              <PersonAddAltOutlinedIcon />
+              Com acesso individual
+            </S.AtalhoChip>
+          </S.AtalhoRow>
+        </S.FiltrosCard>
+
+        {error && (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={() => refetch()}>
+                Tentar novamente
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
+        )}
+
+        {!error && loading && (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+            <CircularProgress />
+          </Box>
+        )}
+
+        {!error && !loading && usuarios.length === 0 && (
+          <BrainResultNotFound
+            message="Nenhum usuário encontrado"
+            description={
+              temCriterio
+                ? "Ajuste a busca ou os filtros para encontrar a pessoa."
+                : "Ninguém tem login na escola ainda."
+            }
+          />
+        )}
+
+        {!error && !loading && usuarios.length > 0 && (
+          <TableContainer
+            component={Paper}
+            aria-busy={atualizando}
+            sx={{ boxShadow: 1, opacity: atualizando ? 0.6 : 1, transition: "opacity 150ms" }}
+          >
+            <Table
+              aria-label="tabela de usuários"
+              sx={{
+                minWidth: { xs: 0, sm: 720 },
+                // No celular a tabela encolhe em vez de rolar de lado.
+                "& th, & td": { px: { xs: 1, sm: 2 } },
+              }}
+            >
+              <TableHead>
+                <TableRow sx={{ backgroundColor: "action.hover" }}>
+                  <TableCell sx={{ fontWeight: "bold", width: { sm: 300 } }}>Usuário</TableCell>
+                  <TableCell sx={{ fontWeight: "bold", ...SO_TELA_LARGA }}>Perfis</TableCell>
+                  <TableCell sx={{ fontWeight: "bold", ...SO_TELA_LARGA }}>Grupos</TableCell>
+                  <TableCell sx={{ fontWeight: "bold" }}>Login</TableCell>
+                  <TableCell sx={{ fontWeight: "bold", ...SO_TELA_LARGA }}>Último acesso</TableCell>
+                  <TableCell sx={{ width: 48 }}>
+                    <Box component="span" style={visuallyHidden}>
+                      Ações
+                    </Box>
                   </TableCell>
                 </TableRow>
-              )}
-              {usuarios.map((usuario) => (
-                <LinhaUsuario key={usuario.dadosPessoaisId} usuario={usuario} />
-              ))}
-            </TableBody>
-          </Table>
-          <TablePagination
-            component="div"
-            count={total}
-            page={pagina}
-            onPageChange={(_, nova) => setPagina(nova)}
-            rowsPerPage={TAMANHO_PAGINA}
-            rowsPerPageOptions={[]}
-            labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
-          />
-        </TableContainer>
-      )}
+              </TableHead>
+              <TableBody>
+                {usuarios.map((usuario) => (
+                  <LinhaUsuario
+                    key={usuario.dadosPessoaisId}
+                    usuario={usuario}
+                    onAbrir={() => abrir(usuario)}
+                    onAcao={(acao) => setAcaoNaLinha({ usuario, acao })}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+            <TablePagination
+              component="div"
+              count={total}
+              page={pagina}
+              onPageChange={(_, novaPagina) => setPagina(novaPagina)}
+              rowsPerPage={linhasPorPagina}
+              onRowsPerPageChange={(e) => {
+                setLinhasPorPagina(Number(e.target.value));
+                setPagina(0);
+              }}
+              rowsPerPageOptions={LINHAS_POR_PAGINA}
+              labelRowsPerPage="Linhas por página"
+              labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
+            />
+          </TableContainer>
+        )}
+      </S.Stack>
+
+      <DialogoAcaoLogin
+        alvo={
+          acaoNaLinha
+            ? {
+                dadosPessoaisId: acaoNaLinha.usuario.dadosPessoaisId,
+                nome: acaoNaLinha.usuario.nomeSocial?.trim() || acaoNaLinha.usuario.nome,
+                situacao: acaoNaLinha.usuario.situacao,
+                emailPessoalMascarado: acaoNaLinha.usuario.emailPessoalMascarado,
+              }
+            : null
+        }
+        acao={acaoNaLinha?.acao ?? null}
+        onClose={() => setAcaoNaLinha(null)}
+      />
     </PageScaffold>
   );
 }
 
-function LinhaUsuario({ usuario }: { usuario: UsuarioListaResponse }) {
+function LinhaUsuario({
+  usuario,
+  onAbrir,
+  onAcao,
+}: {
+  usuario: UsuarioListaResponse;
+  onAbrir: () => void;
+  onAcao: (acao: AcaoLogin) => void;
+}) {
   const nomeExibido = usuario.nomeSocial?.trim() || usuario.nome;
+  const temIndividual = usuario.perfisComAcessoIndividual.length > 0;
+
   return (
-    <TableRow hover>
+    <TableRow
+      hover
+      tabIndex={0}
+      role="link"
+      aria-label={`Abrir detalhes de ${nomeExibido}`}
+      onClick={onAbrir}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onAbrir();
+        }
+      }}
+      sx={{ cursor: "pointer", "&:last-child td": { border: 0 } }}
+    >
       <TableCell>
-        <Link
-          component={NextLink}
-          href={`${RoutesEnum.USUARIOS}/${usuario.dadosPessoaisId}`}
-          underline="hover"
-          sx={{ fontWeight: 500 }}
-        >
-          {nomeExibido}
-        </Link>
-        {usuario.nomeSocial?.trim() && (
-          <Typography variant="caption" color="text.secondary" component="div">
-            {usuario.nome}
-          </Typography>
-        )}
-        <Typography variant="caption" color="text.secondary" component="div">
-          {usuario.email}
-        </Typography>
-      </TableCell>
-      <TableCell>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-          {usuario.perfis.map((p) => (
-            <Chip key={p} size="small" label={nomeDoPerfil(p)} />
-          ))}
-        </Box>
-        {usuario.perfisSemAcesso.map((p) => (
-          <Tooltip
-            key={p}
-            title="Não está em nenhum grupo ativo nem tem acesso individual neste perfil, então não abre nenhuma tela dele."
-          >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+          <Avatar sx={{ width: 32, height: 32, fontSize: 12, flexShrink: 0 }}>
+            {iniciais(nomeExibido)}
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {nomeExibido}
+            </Typography>
             <Typography
               variant="caption"
-              color="warning.main"
-              sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}
+              color="text.secondary"
+              display="block"
+              sx={{ wordBreak: "break-all" }}
             >
-              <WarningAmberIcon sx={{ fontSize: 14 }} />
-              Sem acesso em {nomeDoPerfil(p)}
+              {usuario.email}
             </Typography>
-          </Tooltip>
-        ))}
-      </TableCell>
-      <TableCell>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-          {usuario.grupos.map((g) => (
-            <Chip
-              key={g.id}
-              size="small"
-              variant="outlined"
-              label={g.ativo ? g.nome : `${g.nome} (inativo)`}
-              sx={g.ativo ? undefined : { color: "text.disabled", borderStyle: "dashed" }}
-              title={`${nomeDoPerfil(g.perfil)}${g.ativo ? "" : ": grupo inativo, não dá acesso"}`}
-            />
-          ))}
-          {usuario.perfisComAcessoIndividual.length > 0 && (
-            <Chip
-              size="small"
-              color="primary"
-              variant="outlined"
-              label="Acesso individual"
-              title={usuario.perfisComAcessoIndividual.map(nomeDoPerfil).join(", ")}
-            />
-          )}
-          {usuario.grupos.length === 0 && usuario.perfisComAcessoIndividual.length === 0 && (
-            <Typography variant="caption" color="text.secondary">
-              Nenhum
+            <Typography
+              variant="caption"
+              color={usuario.perfisSemAcesso.length > 0 ? "warning.main" : "text.secondary"}
+              sx={{ display: { xs: "block", sm: "none" } }}
+            >
+              {usuario.perfis.map(nomeDoPerfil).join(" · ")}
             </Typography>
-          )}
+          </Box>
         </Box>
       </TableCell>
+      <TableCell sx={SO_TELA_LARGA}>
+        <S.BadgeRow>
+          {usuario.perfis.map((p) =>
+            usuario.perfisSemAcesso.includes(p) ? (
+              <Badge
+                key={p}
+                $tone="warning"
+                title="Sem grupo ativo nem acesso individual: não abre nenhuma tela deste perfil."
+              >
+                <WarningAmberIcon sx={{ fontSize: 14 }} />
+                {nomeDoPerfil(p)}
+              </Badge>
+            ) : (
+              <Badge key={p} $tone="neutral">
+                {nomeDoPerfil(p)}
+              </Badge>
+            ),
+          )}
+        </S.BadgeRow>
+      </TableCell>
+      <TableCell sx={SO_TELA_LARGA}>
+        {usuario.grupos.length === 0 && !temIndividual ? (
+          "—"
+        ) : (
+          <S.BadgeRow>
+            {usuario.grupos.length > 0 && (
+              <Typography variant="body2" component="span">
+                {usuario.grupos.map((g, i) => (
+                  <Fragment key={g.id}>
+                    {i > 0 && ", "}
+                    {g.ativo ? g.nome : <S.TextoSecundario>{g.nome} (inativo)</S.TextoSecundario>}
+                  </Fragment>
+                ))}
+              </Typography>
+            )}
+            {temIndividual && (
+              <Badge
+                $tone="primary"
+                title={usuario.perfisComAcessoIndividual.map(nomeDoPerfil).join(", ")}
+              >
+                Individual
+              </Badge>
+            )}
+          </S.BadgeRow>
+        )}
+      </TableCell>
       <TableCell>
-        <ChipSituacao situacao={usuario.situacao} motivo={usuario.motivoDesativacao} />
+        <BadgeSituacao situacao={usuario.situacao} motivo={usuario.motivoDesativacao} />
+      </TableCell>
+      <TableCell sx={SO_TELA_LARGA}>
+        {usuario.ultimoAcesso ? (
+          <Typography
+            variant="body2"
+            component="span"
+            title={ultimoAcessoPorExtenso(usuario.ultimoAcesso)}
+          >
+            {partesDataHora(usuario.ultimoAcesso).data}
+          </Typography>
+        ) : (
+          <S.TextoSecundario>Sem registro</S.TextoSecundario>
+        )}
+      </TableCell>
+      <TableCell sx={{ textAlign: "center" }}>
+        <MenuAcoesUsuario
+          usuario={usuario}
+          nome={nomeExibido}
+          onAbrir={onAbrir}
+          onAcao={onAcao}
+        />
       </TableCell>
     </TableRow>
+  );
+}
+
+/** Não deixa o clique nem o Enter do menu chegarem à linha, que abre a pessoa. */
+const naoPropaga = {
+  onClick: (e: React.SyntheticEvent) => e.stopPropagation(),
+  onKeyDown: (e: React.SyntheticEvent) => e.stopPropagation(),
+};
+
+/**
+ * Menu de três pontinhos da linha: as mesmas ações de login do detalhe, com o
+ * motivo quando não dá. O Menu fica num portal, mas o evento do React sobe
+ * pela árvore de componentes até a linha, por isso o naoPropaga nele também.
+ */
+function MenuAcoesUsuario({
+  usuario,
+  nome,
+  onAbrir,
+  onAcao,
+}: {
+  usuario: UsuarioListaResponse;
+  nome: string;
+  onAbrir: () => void;
+  onAcao: (acao: AcaoLogin) => void;
+}) {
+  const [ancora, setAncora] = useState<HTMLElement | null>(null);
+  const { acoes } = usuario;
+  const semRedefinir = motivoSemRedefinir(acoes, usuario.situacao);
+  const mostraRedefinir = !acoes.bloqueio && usuario.situacao !== "DESATIVADO";
+  const temAcao = mostraRedefinir || acoes.desativar || acoes.reativar;
+
+  const escolher = (acao: AcaoLogin) => {
+    setAncora(null);
+    onAcao(acao);
+  };
+
+  return (
+    <>
+      <IconButton
+        size="small"
+        aria-label={`Ações de ${nome}`}
+        aria-haspopup="menu"
+        aria-expanded={ancora ? "true" : undefined}
+        {...naoPropaga}
+        onClick={(e) => {
+          e.stopPropagation();
+          setAncora(e.currentTarget);
+        }}
+      >
+        <MoreVertIcon fontSize="small" />
+      </IconButton>
+      <Menu
+        anchorEl={ancora}
+        open={ancora !== null}
+        onClose={() => setAncora(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        {...naoPropaga}
+        slotProps={{ paper: { sx: { minWidth: 220, maxWidth: 300 } } }}
+      >
+        <MenuItem
+          onClick={() => {
+            setAncora(null);
+            onAbrir();
+          }}
+        >
+          <ListItemIcon>
+            <OpenInNewIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Ver detalhes</ListItemText>
+        </MenuItem>
+
+        {(temAcao || acoes.bloqueio) && <Divider />}
+
+        {acoes.bloqueio && (
+          <MenuItem disabled sx={{ whiteSpace: "normal", "&.Mui-disabled": { opacity: 0.8 } }}>
+            <ListItemText
+              primary="Sem ações de login"
+              secondary={acoes.bloqueio}
+              slotProps={{ secondary: { sx: { whiteSpace: "normal" } } }}
+            />
+          </MenuItem>
+        )}
+
+        {mostraRedefinir && (
+          <MenuItem disabled={!acoes.redefinirSenha} onClick={() => escolher("redefinirSenha")}>
+            <ListItemIcon>
+              <LockResetIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText
+              primary="Redefinir senha"
+              secondary={semRedefinir ? `${semRedefinir} Cadastre na página da pessoa.` : undefined}
+              slotProps={{ secondary: { sx: { whiteSpace: "normal" } } }}
+            />
+          </MenuItem>
+        )}
+        {acoes.desativar && (
+          <MenuItem onClick={() => escolher("desativar")} sx={{ color: "error.main" }}>
+            <ListItemIcon sx={{ color: "inherit" }}>
+              <PersonOffOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Desativar login</ListItemText>
+          </MenuItem>
+        )}
+        {acoes.reativar && (
+          <MenuItem onClick={() => escolher("reativar")}>
+            <ListItemIcon>
+              <HowToRegOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Reativar login</ListItemText>
+          </MenuItem>
+        )}
+      </Menu>
+    </>
   );
 }

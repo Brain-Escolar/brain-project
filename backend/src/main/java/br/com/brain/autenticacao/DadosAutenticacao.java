@@ -67,6 +67,14 @@ public class DadosAutenticacao extends EntidadeBase implements UserDetails {
     @Column(name = "expiracao_token_senha")
     private LocalDateTime expiracaoTokenSenha;
 
+    /**
+     * Último login, por senha ou Google (D55). Fora do Envers: cada login
+     * geraria uma revisão. Nulo para quem não entrou desde a V128.
+     */
+    @NotAudited
+    @Column(name = "ultimo_acesso")
+    private LocalDateTime ultimoAcesso;
+
     private String googleAccessToken;
     private String googleRefreshToken;
     private LocalDateTime googleTokenExpiracao;
@@ -127,7 +135,17 @@ public class DadosAutenticacao extends EntidadeBase implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return this.ativo;
+        return Boolean.TRUE.equals(this.ativo);
+    }
+
+    /**
+     * Pode usar o sistema agora: verificado, ativo e sem desativação. O filtro
+     * de segurança, o refresh e o login pelo Google conferem a cada uso, para
+     * a desativação valer na hora, e não só no próximo login (D54).
+     */
+    public boolean podeEntrar() {
+        return Boolean.TRUE.equals(this.verificado) && Boolean.TRUE.equals(this.ativo)
+                && this.motivoDesativacao == null;
     }
 
     /**

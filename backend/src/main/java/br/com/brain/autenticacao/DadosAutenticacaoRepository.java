@@ -2,10 +2,12 @@ package br.com.brain.autenticacao;
 
 import br.com.brain.enums.PerfilNome;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -69,4 +71,13 @@ public interface DadosAutenticacaoRepository extends JpaRepository<DadosAutentic
               and da.ativo = true and da.motivoDesativacao is null
             """)
     long contarAtivosComPerfilExceto(@Param("perfil") PerfilNome perfil, @Param("excluido") Long excluido);
+
+    /**
+     * Grava o último acesso (D55). Update direto, e não save(): o login vem
+     * desanexado da autenticação, e o merge dele arrastaria a pessoa e os
+     * perfis, que o Envers audita.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update DadosAutenticacao da set da.ultimoAcesso = :agora where da.id = :id")
+    void registrarAcesso(@Param("id") Long id, @Param("agora") LocalDateTime agora);
 }

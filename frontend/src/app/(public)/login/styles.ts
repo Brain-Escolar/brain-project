@@ -105,10 +105,12 @@ export const FormBox = styled(Box)`
     letter-spacing: -0.02em;
   }
 
+  /* Fica no mesmo <div> do h1, fora do gap do flex: margem negativa aqui
+     subia o texto por cima das letras com perna do título (p, g). */
   .lede {
     font-size: var(--fontSizes-body2);
     color: var(--colors-textSecondary);
-    margin-top: -8px;
+    margin-top: 4px;
   }
 
   form {

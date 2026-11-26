@@ -4,11 +4,14 @@ import br.com.brain.autenticacao.DadosAutenticacao;
 import br.com.brain.autenticacao.SituacaoLogin;
 import br.com.brain.enums.PerfilNome;
 import br.com.brain.usuario.gestao.dto.AcessoEfetivoDto;
+import br.com.brain.usuario.gestao.dto.AlteracaoEmailPessoalDto;
 import br.com.brain.usuario.gestao.dto.FiltroUsuariosDto;
 import br.com.brain.usuario.gestao.dto.GrupoFiltroDto;
 import br.com.brain.usuario.gestao.dto.PreviaPerfilDto;
 import br.com.brain.usuario.gestao.dto.UsuarioDetalheDto;
 import br.com.brain.usuario.gestao.dto.UsuarioListaDto;
+
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -24,6 +27,8 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,9 +54,10 @@ public class GestaoUsuariosController {
             @RequestParam(required = false) SituacaoLogin situacao,
             @RequestParam(required = false) Boolean semAcesso,
             @RequestParam(required = false) Boolean comAcessoIndividual,
-            @PageableDefault(size = 20, sort = "dadosPessoais.nome", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(size = 20, sort = "dadosPessoais.nome", direction = Sort.Direction.ASC) Pageable pageable,
+            @AuthenticationPrincipal DadosAutenticacao usuario) {
         var filtro = new FiltroUsuariosDto(busca, perfil, grupoId, situacao, semAcesso, comAcessoIndividual);
-        return ResponseEntity.ok(service.listar(filtro, pageable));
+        return ResponseEntity.ok(service.listar(filtro, pageable, usuario));
     }
 
     @GetMapping("/grupos")
@@ -77,18 +83,18 @@ public class GestaoUsuariosController {
         return ResponseEntity.ok(service.reativar(dadosPessoaisId, usuario));
     }
 
-    @PostMapping("/{dadosPessoaisId}/login/reenviar-verificacao")
-    public ResponseEntity<Void> reenviarVerificacao(@PathVariable Long dadosPessoaisId,
+    /** Primeiro acesso para quem não verificou, redefinição para quem já entra (D53). */
+    @PostMapping("/{dadosPessoaisId}/login/redefinir-senha")
+    public ResponseEntity<Void> redefinirSenha(@PathVariable Long dadosPessoaisId,
             @AuthenticationPrincipal DadosAutenticacao usuario) {
-        service.reenviarVerificacao(dadosPessoaisId, usuario);
+        service.redefinirSenha(dadosPessoaisId, usuario);
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/{dadosPessoaisId}/login/redefinir-senha")
-    public ResponseEntity<Void> enviarRedefinicao(@PathVariable Long dadosPessoaisId,
-            @AuthenticationPrincipal DadosAutenticacao usuario) {
-        service.enviarRedefinicao(dadosPessoaisId, usuario);
-        return ResponseEntity.noContent().build();
+    @PutMapping("/{dadosPessoaisId}/email-pessoal")
+    public ResponseEntity<UsuarioDetalheDto> alterarEmailPessoal(@PathVariable Long dadosPessoaisId,
+            @RequestBody @Valid AlteracaoEmailPessoalDto dados, @AuthenticationPrincipal DadosAutenticacao usuario) {
+        return ResponseEntity.ok(service.alterarEmailPessoal(dadosPessoaisId, dados, usuario));
     }
 
     @GetMapping("/{dadosPessoaisId}/acessos")

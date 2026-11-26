@@ -227,16 +227,17 @@ export function getDefaultRoute(userRole: UserRoleEnum): string {
 }
 
 /**
- * Faz logout removendo os tokens
+ * Faz logout removendo os tokens. O destino pode levar um aviso para a tela
+ * de login (ex.: "/login?sessao=desativada").
  */
-export function logout(): void {
+export function logout(destino = "/login"): void {
   Cookies.remove("token");
   Cookies.remove("refreshToken");
   // Remove também do localStorage
   if (typeof window !== "undefined") {
     localStorage.removeItem("access_token");
   }
-  window.location.href = "/login";
+  window.location.href = destino;
 }
 
 /**

@@ -123,6 +123,12 @@ public class UsuarioService {
         }
     }
 
+    /** Último acesso, para a tela de Usuários (D55). */
+    @Transactional
+    public void registrarAcesso(DadosAutenticacao login) {
+        usuarioRepository.registrarAcesso(login.getId(), LocalDateTime.now());
+    }
+
     public DadosAutenticacao recuperarUsuarioPorId(Long id) {
         return usuarioRepository
                 .findById(id)

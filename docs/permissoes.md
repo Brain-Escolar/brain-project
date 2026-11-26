@@ -68,6 +68,9 @@ Na implantação, cada perfil ganha um grupo padrão com tudo o que já acessa h
 | D50 (16/11) | A tela de Usuários concede e remove DIRETOR, ORIENTADOR e SECRETARIO, e o ADMIN para quem é ADMIN (U7, U13). Os outros perfis aparecem sem ação (RU6). Conceder põe a pessoa no grupo padrão só se ela não tiver nenhum grupo normal no perfil; quem volta ao perfil volta aos grupos de antes (RU3). Remover guarda os vínculos (RU4) e não tira o único perfil (RU5) nem o ADMIN do último administrador ativo (RU7). Perfil de funcionário não vai para quem só tem ESTUDANTE. | `PerfisUsuarioService` e `RegrasDePerfil`. Antes de confirmar, o diálogo mostra a prévia (`…/previa`): grupos que voltam ou o padrão, o que o perfil vai abrir com o dado sensível marcado, o que abre direto no servidor e, ao remover, se a pessoa é a última com o perfil (RU10). |
 | D51 (16/11) | Conceder SECRETARIO cria o registro `secretarios` na mesma transação, e a tela nunca o apaga. A equipe e a distribuição da fila do CRM passam a ser quem tem o registro, o perfil e o login ativo (RU9). Ao remover, a prévia avisa quantos leads ativos estão com a pessoa. | `SecretarioRepository.findAtendentes`, usado pelo `ProcessoMatriculaService` no lugar do `findAll`. Os leads não são reatribuídos sozinhos. |
 | D52 (16/11) | Acesso efetivo de outra pessoa (`USUARIO.ACESSOS.VER`): por perfil, cada tela e ação com a origem (grupo, acesso individual ou teto do ADMIN), os grupos inativos marcados, os grupos guardados de perfis que ela não tem mais e, à parte, o que o perfil abre direto no servidor. | `AcessoEfetivoCalculo`, com as regras do `PermissoesUsuarioService` (um teste confere que as duas contas batem). A lista do servidor é `AcessoDiretoDoPerfil`, espelho escrito à mão das regras por perfil do `SecurityConfigurations`: mudou lá, muda aqui. |
+| D53 (26/11) | Uma ação só, "Redefinir senha", no lugar de "Reenviar verificação" e "Redefinir senha". O servidor escolhe o link pela situação, como o "Esqueci a senha": primeiro acesso (72 horas, também verifica) para quem não verificou e redefinição (1 hora) para quem já entra. As ações de login também ficam no menu de três pontinhos de cada linha da lista, com o mesmo `acoes` do detalhe. Quem tem `USUARIO.LOGIN.GERENCIAR` cadastra ou corrige o e-mail pessoal na página da pessoa, com as mesmas travas (RU1, alcance). É o mesmo campo do cadastro de origem, o login não muda e um link pendente deixa de valer. | O responsável não tem tela de origem com link, e o ADMIN e o diretor sem cadastro de área não têm tela nenhuma: sem isto, quem não tem e-mail pessoal nunca recebia o link. `POST …/login/reenviar-verificacao` saiu. `dados_pessoais.email` é único (V31): a tela recusa o e-mail de outra pessoa antes de gravar. |
+| D54 (26/11) | A desativação vale na hora. O `SecurityFilter`, o `/login/atualizar-token` e o login pelo Google recusam o login desativado com 401 `LOGIN_DESATIVADO`, e o frontend encerra a sessão ao receber, com o aviso na tela de login. | Antes, o filtro só conferia `verificado`, e quem era desativado seguia usando o sistema até o token vencer (30 minutos), ou para sempre pelo refresh, que não conferia nada. O login pelo Google entrava mesmo desativado. |
+| D55 (26/11) | Último acesso: gravado a cada login, por senha ou Google, e mostrado na lista (coluna), no detalhe e na exportação. A lista exporta em CSV todos os usuários do filtro aplicado, sem o e-mail pessoal. | Coluna `ultimo_acesso` (V128), fora do Envers: cada login geraria uma revisão. Quem não entrou desde a V128 aparece "Sem registro", por isso não há filtro "nunca entrou" por ora. O refresh não atualiza: conta o login, não a atividade. |
 
 As D28–D32 foram usadas na branch `feature/permissoes-grupos-mult-perfis` (grupos de vários perfis), abandonada em 29/10. Os números ficaram sem uso para não confundir com ela.
 
@@ -284,7 +287,7 @@ Entram só as diferenças que já existem hoje entre perfis dentro de uma mesma 
 | `FICHA_MEDICA.INCLUIR` | `FICHA_MEDICA_RESPONSAVEL` | RESPONSAVEL | Incluir medicação e laudo (`usePermissoes().incluirNaFichaMedica`) | Inclusões em `/portal-responsavel/aluno/{alunoId}/ficha-medica/laudos` e `…/medicacoes` |
 | `GRUPO_USUARIO.HISTORICO.VER` | — (tela de grupos, fora do catálogo) | ADMIN, DIRETOR | Botão "Histórico" no detalhe do grupo (V123) | `GET /grupos-usuarios/{id}/historico` |
 | `PAGAMENTO.ESTORNAR` | `SECRETARIA_FINANCEIRO` | FINANCEIRO | Botão "Estornar" no carnê do aluno | `POST /financeiro/pagamentos/{id}/estorno`: por perfil (FINANCEIRO, DIRETOR, ADMIN) ou pelo controle (D39) |
-| `USUARIO.LOGIN.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR, SECRETARIO (padrão: só DIRETOR, D45) | Desativar e reativar, reenviar verificação e enviar redefinição de senha | `POST /usuarios/{id}/login/*`: ADMIN e DIRETOR pelo perfil, os outros pelo controle (D44) |
+| `USUARIO.LOGIN.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR, SECRETARIO (padrão: só DIRETOR, D45) | Desativar e reativar, redefinir senha e corrigir o e-mail pessoal (D53) | `POST /usuarios/{id}/login/*` e `PUT /usuarios/{id}/email-pessoal`: ADMIN e DIRETOR pelo perfil, os outros pelo controle (D44) |
 | `USUARIO.ACESSOS.VER` | `USUARIOS` | ADMIN, DIRETOR | Grupos e acesso efetivo da pessoa (fatia 2) | — (fatia 2) |
 | `USUARIO.GRUPOS.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR | Pôr e tirar a pessoa de grupos (fatia 3) | — (fatia 3) |
 | `USUARIO.PERFIS.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR | Conceder e remover DIRETOR, ORIENTADOR e SECRETARIO (fatia 2) | — (fatia 2) |
@@ -1094,7 +1097,7 @@ ORDER BY p.nome, dp.nome;
 
 **Já existem (08/10):** `PermissoesUsuarioServiceIntegracaoTest` cobre o cálculo de `/permissoes/me`: grupo padrão, sem grupo, grupo inativo, perfil perdido, dois perfis, item fora do teto, ADMIN com o teto inteiro, DIRETOR por grupo, vínculo no cadastro e vínculo repetido. Desde 04/11, os mesmos testes cobrem os dados das telas (D36): só as liberadas, o teto inteiro do ADMIN com o submódulo, perfil perdido, dois perfis e acesso individual. `PermissaoControllerTest` cobre o login exigido e o formato da resposta. Desde 15/10, `AcessosIndividuaisIntegracaoTest` cobre a seção 4.1: soma com o grupo, valer sem grupo, grupo inativo, as regras de um grupo, as recusas, o grupo individual apagado quando fica vazio e escondido dos endpoints de grupo, o contador da aba Pessoas e pessoas com o mesmo nome. Depois da D22, cobre também passar do teto (com dado sensível), o grupo normal ainda preso ao teto e o catálogo individual. `PerfilOuTelaTest` cobre a D26 pelo CRM: secretaria e diretor entram pelo perfil; o professor só entra depois de ganhar a tela. Desde 04/11, cobre também as áreas do FINANCEIRO, o estorno pelo perfil e pelo controle (D39), a aprovação de preço, o catálogo e a busca de pessoa (D42). `PermissoesUsuarioServiceIntegracaoTest` ganhou o teto do FINANCEIRO, da secretaria e da direção (D37–D40) e a concessão a quem já tem login, com e sem grupo menor (D41). `UsuarioServiceTest` confere que o `concederPerfil` só vincula quando o perfil é novo.
 
-### 8.7 Tela de Usuários (D43–D52)
+### 8.7 Tela de Usuários (D43–D55)
 
 **Fatia 1, entregue em 16/11:** lista, cabeçalho e login. Pacote `br.com.brain.usuario.gestao`.
 
@@ -1104,8 +1107,7 @@ ORDER BY p.nome, dp.nome;
 | `GET /usuarios/grupos` | Grupos normais para o filtro | O mesmo |
 | `GET /usuarios/{dadosPessoaisId}` | Cabeçalho: login, e-mail pessoal mascarado, perfis, situação, motivo, cadastros de origem e as ações que quem vê pode fazer agora (`acoes`), com o motivo quando não pode | O mesmo |
 | `POST /usuarios/{id}/login/desativar` e `…/reativar` | Desativação administrativa e a volta dela (D47) | `USUARIO.LOGIN.GERENCIAR`, alcance (D46), RU1 e RU7 |
-| `POST /usuarios/{id}/login/reenviar-verificacao` | Link de primeiro acesso, só para quem não verificou (D48) | O mesmo |
-| `POST /usuarios/{id}/login/redefinir-senha` | Link de redefinição, só para quem já verificou; bloqueia sem e-mail pessoal | O mesmo |
+| `POST /usuarios/{id}/login/redefinir-senha` | Link de senha para o e-mail pessoal: primeiro acesso para quem não verificou, redefinição para quem já entra (D53). Bloqueia sem e-mail pessoal e no login desativado | O mesmo |
 
 **Situação do login**, em `DadosAutenticacao.getSituacao` e igual no filtro: com motivo, "Desativado"; sem motivo e sem verificação, "Aguardando verificação"; verificado e ativo, "Ativo".
 
@@ -1125,7 +1127,18 @@ O detalhe (`GET /usuarios/{id}`) ganhou `secoes` (o que mais quem vê pode abrir
 
 A mudança de perfil vale na hora no servidor, que lê os perfis do banco a cada requisição. O menu da pessoa só muda no próximo login, porque o perfil vai no token.
 
-**Fatia seguinte:** grupos a partir da pessoa, acessos individuais, o redirecionamento da página antiga da aba Pessoas e a página da pessoa sem login.
+**Ações de login, entregues em 26/11 (D53–D55).**
+
+| Endpoint | O que faz | Quem |
+|---|---|---|
+| `GET /usuarios` | Cada linha ganhou `acoes` (o mesmo do detalhe, para o menu da linha), `emailPessoalMascarado` e `ultimoAcesso` | O mesmo de antes |
+| `PUT /usuarios/{id}/email-pessoal` | Cadastra ou corrige `dados_pessoais.email` e devolve o detalhe. Recusa o e-mail atual e o de outra pessoa; apaga o código do link pendente. O login não muda | `USUARIO.LOGIN.GERENCIAR`, alcance (D46), RU1 |
+
+`acoes` passou a ser `desativar`, `reativar`, `redefinirSenha` (falso no login desativado e sem e-mail pessoal) e `alterarEmailPessoal`, além do `bloqueio`. Na lista, o controle de quem vê é conferido uma vez por página.
+
+**Sessão do desativado (D54):** `DadosAutenticacao.podeEntrar()` (verificado, ativo e sem motivo) é conferido no `SecurityFilter`, no refresh e no login pelo Google. O login por senha já recusava pelo `isEnabled()`, que deixou de quebrar com `ativo` nulo.
+
+**Fatia seguinte:** grupos a partir da pessoa, acessos individuais, o redirecionamento da página antiga da aba Pessoas e a página da pessoa sem login. Ficaram para depois, das ações propostas em 26/11: histórico do login (Envers, no molde do histórico de grupos), encerrar sessões sem desativar e o filtro "nunca entrou", que espera o registro de último acesso acumular.
 
 ## 9. Frontend
 
@@ -1268,7 +1281,9 @@ O perfil veio da main em 04/11, com os enums e a precedência (acima de SECRETAR
 ### 9.8 Tela de Usuários (`/usuarios`)
 
 - **Lista** ([page.tsx](../frontend/src/app/(private)/usuarios/page.tsx)): busca, filtros e paginação no servidor, no padrão das listas da tela de grupos. Cada linha mostra perfis, grupos (o inativo tracejado), o selo "Acesso individual", o alerta "Sem acesso em PERFIL" e a situação do login.
-- **Página da pessoa** (`/usuarios/[dadosPessoaisId]`): cabeçalho e a seção Login. Os botões vêm de `acoes`, calculado no servidor; quando não há o que fazer, aparece o motivo (o próprio login, fora do alcance, sem permissão).
+- **Página da pessoa** (`/usuarios/[dadosPessoaisId]`): cabeçalho e a seção Login. Os botões vêm de `acoes`, calculado no servidor; quando não há o que fazer, aparece o motivo (o próprio login, fora do alcance, sem permissão). "Redefinir senha" é um botão só (D53); o diálogo diz qual link vai e para onde. O e-mail pessoal tem "Cadastrar" ou "Alterar" ([DialogoEmailPessoal.tsx](../frontend/src/app/(private)/usuarios/[dadosPessoaisId]/_components/DialogoEmailPessoal.tsx)), e o último acesso aparece entre os dados de login.
+- **Menu da linha e exportação (D53, D55):** os três pontinhos de cada linha abrem "Ver detalhes" e as ações de login, com o mesmo diálogo do detalhe ([acoesLogin.tsx](../frontend/src/app/(private)/usuarios/acoesLogin.tsx)). Sem e-mail pessoal, "Redefinir senha" aparece desabilitado com o motivo; com `bloqueio`, o menu mostra o motivo. "Exportar" baixa o CSV de todos os usuários do filtro, de 200 em 200 ([exportarUsuarios.ts](../frontend/src/app/(private)/usuarios/exportarUsuarios.ts)).
+- **Sessão encerrada (D54):** o `axiosHttpClient` chama `logout("/login?sessao=desativada")` ao receber 401 `LOGIN_DESATIVADO`, e a tela de login mostra o aviso.
 - **Perfis** (quem tem `USUARIO.PERFIS.GERENCIAR`): uma linha por perfil, com Conceder ou Remover; o botão desabilitado explica o bloqueio. Cada ação abre um diálogo com a prévia do servidor antes de confirmar.
 - **Acesso efetivo** (quem tem `USUARIO.ACESSOS.VER`): uma aba por perfil, com os grupos (o inativo marcado), as telas por módulo e as ações, cada uma com os chips de origem, e o que o perfil abre direto no servidor.
 - **Menu:** a entrada `USUARIOS` perdeu o `livre` e declara ADMIN, DIRETOR e SECRETARIO. A secretaria só a vê se a escola liberar a tela num grupo dela (D45).

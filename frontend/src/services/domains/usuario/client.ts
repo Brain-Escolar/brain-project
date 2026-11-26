@@ -49,12 +49,13 @@ export class UsuarioAPI {
     return httpClient.post(`${GESTAO}/${dadosPessoaisId}/login/reativar`);
   }
 
-  reenviarVerificacao(dadosPessoaisId: number): Promise<void> {
-    return httpClient.post(`${GESTAO}/${dadosPessoaisId}/login/reenviar-verificacao`);
+  /** O servidor escolhe o link: primeiro acesso ou redefinição, conforme a situação. */
+  redefinirSenha(dadosPessoaisId: number): Promise<void> {
+    return httpClient.post(`${GESTAO}/${dadosPessoaisId}/login/redefinir-senha`);
   }
 
-  enviarRedefinicao(dadosPessoaisId: number): Promise<void> {
-    return httpClient.post(`${GESTAO}/${dadosPessoaisId}/login/redefinir-senha`);
+  alterarEmailPessoal(dadosPessoaisId: number, email: string): Promise<UsuarioDetalheResponse> {
+    return httpClient.put(`${GESTAO}/${dadosPessoaisId}/email-pessoal`, { email });
   }
 
   acessoEfetivo(dadosPessoaisId: number): Promise<AcessoEfetivoResponse> {

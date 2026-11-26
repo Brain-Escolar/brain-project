@@ -68,4 +68,8 @@ public class LoginGoogleService {
     public void salvarGoogleAccessToken(Map<String, Object> oAuth, DadosAutenticacao usuario) {
         usuarioService.salvarGoogleAccessToken(oAuth, usuario);
     }
+
+    public void registrarAcesso(DadosAutenticacao usuario) {
+        usuarioService.registrarAcesso(usuario);
+    }
 }

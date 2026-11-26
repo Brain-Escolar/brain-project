@@ -7,6 +7,7 @@ import br.com.brain.infra.google.LoginGoogleService;
 import br.com.brain.autenticacao.DadosAutenticacao;
 import br.com.brain.autenticacao.DadosAutenticacaoRepository;
 import br.com.brain.autenticacao.dto.AccessTokenDto;
+import br.com.brain.exception.ErrosSistema;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -57,7 +58,12 @@ public class GoogleLoginController {
 
         var usuario = usuarioRepository.findByEmailIgnoreCaseAndVerificadoTrue(email)
                 .orElseThrow();
+        // O Google não passa pelo AuthenticationManager, que recusaria o desativado (D54).
+        if (!usuario.podeEntrar()) {
+            throw new ErrosSistema.LoginDesativadoException();
+        }
         loginGoogleService.salvarGoogleAccessToken(oAuth, usuario);
+        loginGoogleService.registrarAcesso(usuario);
         var authentication = new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());
         SecurityContextHolder.getContext().setAuthentication(authentication);
 

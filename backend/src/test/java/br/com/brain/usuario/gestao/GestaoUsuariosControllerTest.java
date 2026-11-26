@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -30,6 +31,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -116,6 +118,23 @@ class GestaoUsuariosControllerTest {
         mvc.perform(get(base).with(como(secretaria))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.secoes.perfis").value(false))
                 .andExpect(jsonPath("$.perfisDeFuncao").isEmpty());
+    }
+
+    @Test
+    @DisplayName("e-mail pessoal: o corpo é validado, e o reenvio de verificação antigo não existe mais (D53)")
+    void emailPessoalERedefinicao() throws Exception {
+        var diretor = login(PerfilNome.DIRETOR);
+        var professor = login(PerfilNome.PROFESSOR);
+        var base = "/usuarios/" + professor.getDadosPessoais().getId();
+
+        mvc.perform(put(base + "/email-pessoal").with(como(diretor)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"nao-e-email\"}")).andExpect(status().isBadRequest());
+        mvc.perform(put(base + "/email-pessoal").with(como(diretor)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"novo-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.test\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailPessoalMascarado").value(org.hamcrest.Matchers.endsWith("@gmail.test")));
+        mvc.perform(post(base + "/login/reenviar-verificacao").with(como(diretor)))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(204));
     }
 
     private static RequestPostProcessor como(DadosAutenticacao login) {

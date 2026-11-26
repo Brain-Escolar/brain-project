@@ -4,6 +4,7 @@ import br.com.brain.autenticacao.MotivoDesativacao;
 import br.com.brain.autenticacao.SituacaoLogin;
 import br.com.brain.enums.PerfilNome;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -12,6 +13,7 @@ import java.util.List;
  * perfisComAcessoIndividual: perfis em que a pessoa tem acesso individual.
  * perfisSemAcesso: perfis em que ela não tem grupo ativo nem acesso individual,
  * e por isso não abre nenhuma tela (D2, D15). O ADMIN nunca entra aqui.
+ * acoes: o mesmo do detalhe, para o menu da linha (D53).
  */
 public record UsuarioListaDto(
         Long dadosPessoaisId,
@@ -22,6 +24,9 @@ public record UsuarioListaDto(
         List<GrupoDoUsuarioDto> grupos,
         List<PerfilNome> perfisComAcessoIndividual,
         List<PerfilNome> perfisSemAcesso,
+        String emailPessoalMascarado,
         SituacaoLogin situacao,
-        MotivoDesativacao motivoDesativacao) {
+        MotivoDesativacao motivoDesativacao,
+        LocalDateTime ultimoAcesso,
+        AcoesLoginDto acoes) {
 }

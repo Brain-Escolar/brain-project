@@ -95,4 +95,17 @@ public final class ErrosSistema {
             super(message);
         }
     }
+
+    /**
+     * O login foi desativado (D47). Responde 401 com o código LOGIN_DESATIVADO,
+     * e o frontend encerra a sessão ao receber (D54).
+     */
+    public static class LoginDesativadoException extends RuntimeException {
+        public static final String CODIGO = "LOGIN_DESATIVADO";
+        public static final String MENSAGEM = "Seu login foi desativado. Fale com a secretaria da escola.";
+
+        public LoginDesativadoException() {
+            super(MENSAGEM);
+        }
+    }
 }

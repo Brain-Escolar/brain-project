@@ -1,16 +1,23 @@
 "use client";
 
-import { Box, Chip, Tooltip, Typography } from "@mui/material";
+import Badge, { BadgeTone } from "@/components/badge";
 import {
   AreaDiretaResponse,
   ControleEfetivoResponse,
   OrigemAcessoResponse,
   TelaEfetivaResponse,
 } from "@/services/domains/usuario";
+import * as S from "../styles";
+
+const TOM_ORIGEM: Record<OrigemAcessoResponse["tipo"], BadgeTone> = {
+  GRUPO: "neutral",
+  INDIVIDUAL: "primary",
+  TETO_ADMIN: "info",
+};
 
 /**
  * Telas e ações de um perfil, agrupadas por módulo, com a origem de cada item
- * (grupo, acesso individual ou teto do administrador). Serve à seção "Acesso
+ * (grupo, acesso individual ou teto do administrador). Serve à aba "Acesso
  * efetivo" e ao diálogo de conceder ou remover perfil.
  */
 export function ListaDeAcessos({
@@ -23,11 +30,7 @@ export function ListaDeAcessos({
   vazio: string;
 }) {
   if (telas.length === 0 && controles.length === 0) {
-    return (
-      <Typography variant="body2" color="text.secondary">
-        {vazio}
-      </Typography>
-    );
+    return <S.TextoVazio>{vazio}</S.TextoVazio>;
   }
 
   const modulos = new Map<string, TelaEfetivaResponse[]>();
@@ -37,38 +40,30 @@ export function ListaDeAcessos({
   });
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <div>
       {[...modulos.entries()].map(([modulo, telasDoModulo]) => (
-        <Box key={modulo}>
-          <Typography variant="overline" color="text.secondary" component="div">
-            {modulo}
-          </Typography>
-          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-            {telasDoModulo.map((tela) => (
-              <Linha key={tela.codigo} nome={tela.nome} origens={tela.origens} />
-            ))}
-          </Box>
-        </Box>
+        <S.AcessoBloco key={modulo}>
+          <S.SubTitulo>{modulo}</S.SubTitulo>
+          {telasDoModulo.map((tela) => (
+            <Linha key={tela.codigo} nome={tela.nome} origens={tela.origens} />
+          ))}
+        </S.AcessoBloco>
       ))}
       {controles.length > 0 && (
-        <Box>
-          <Typography variant="overline" color="text.secondary" component="div">
-            Ações
-          </Typography>
-          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-            {controles.map((controle) => (
-              <Linha
-                key={controle.codigo}
-                nome={controle.nome}
-                detalhe={controle.tela ?? undefined}
-                sensivel={controle.sensivel}
-                origens={controle.origens}
-              />
-            ))}
-          </Box>
-        </Box>
+        <S.AcessoBloco>
+          <S.SubTitulo>Ações</S.SubTitulo>
+          {controles.map((controle) => (
+            <Linha
+              key={controle.codigo}
+              nome={controle.nome}
+              detalhe={controle.tela ?? undefined}
+              sensivel={controle.sensivel}
+              origens={controle.origens}
+            />
+          ))}
+        </S.AcessoBloco>
       )}
-    </Box>
+    </div>
   );
 }
 
@@ -84,64 +79,43 @@ function Linha({
   origens: OrigemAcessoResponse[];
 }) {
   return (
-    <Box
-      component="li"
-      sx={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 1,
-        py: 0.75,
-        borderBottom: 1,
-        borderColor: "divider",
-      }}
-    >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", minWidth: 0 }}>
-        <Typography variant="body2">{nome}</Typography>
-        {detalhe && (
-          <Typography variant="caption" color="text.secondary">
-            {detalhe}
-          </Typography>
-        )}
-        {sensivel && <Chip size="small" color="warning" variant="outlined" label="Dado sensível" />}
-      </Box>
-      <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+    <S.AcessoRow>
+      <div className="corpo">
+        <span className="nome">
+          {nome}
+          {sensivel && <Badge $tone="warning">Dado sensível</Badge>}
+        </span>
+        {detalhe && <span className="detalhe">{detalhe}</span>}
+      </div>
+      <div className="origens">
         {origens.map((origem) => (
-          <Chip
-            key={`${origem.tipo}-${origem.nome}`}
-            size="small"
-            variant={origem.tipo === "GRUPO" ? "filled" : "outlined"}
-            color={origem.tipo === "INDIVIDUAL" ? "primary" : "default"}
-            label={origem.nome}
-          />
+          <Badge key={`${origem.tipo}-${origem.nome}`} $tone={TOM_ORIGEM[origem.tipo]}>
+            {origem.nome}
+          </Badge>
         ))}
-      </Box>
-    </Box>
+      </div>
+    </S.AcessoRow>
   );
 }
 
 /** O que o perfil abre direto no servidor, sem grupo. */
 export function ListaServidor({ areas }: { areas: AreaDiretaResponse[] }) {
   if (areas.length === 0) {
-    return (
-      <Typography variant="body2" color="text.secondary">
-        Este perfil não abre nenhuma área direto no servidor.
-      </Typography>
-    );
+    return <S.TextoVazio>Nenhuma área direto no servidor.</S.TextoVazio>;
   }
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+    <div>
       {areas.map((area) => (
-        <Tooltip key={area.nome} title={area.detalhe}>
-          <Chip
-            size="small"
-            variant="outlined"
-            color={area.sensivel ? "warning" : "default"}
-            label={area.sensivel ? `${area.nome} · Dado sensível` : area.nome}
-          />
-        </Tooltip>
+        <S.AcessoRow key={area.nome}>
+          <div className="corpo">
+            <span className="nome">
+              {area.nome}
+              {area.sensivel && <Badge $tone="warning">Dado sensível</Badge>}
+            </span>
+            <span className="detalhe">{area.detalhe}</span>
+          </div>
+        </S.AcessoRow>
       ))}
-    </Box>
+    </div>
   );
 }

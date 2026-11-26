@@ -2,21 +2,39 @@
 
 import { Suspense, useEffect, useState } from "react";
 import NextLink from "next/link";
-import { Alert, Box, Button, CircularProgress, Paper, TextField, Typography } from "@mui/material";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import { useTheme } from "next-themes";
+import { Alert, Button, CircularProgress, InputAdornment, TextField } from "@mui/material";
+import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
+import CheckCircleOutlineRounded from "@mui/icons-material/CheckCircleOutlineRounded";
+import LockOutlined from "@mui/icons-material/LockOutlined";
 import { usuarioApi } from "@/services/api";
 import { useBrainSearchParams } from "@/hooks/useBrainSearchParams";
 import { mensagemDeErro } from "@/hooks/useDocumentoMutations";
 import { InformacaoLinkSenhaResponse } from "@/services/domains/usuario";
+import BrandAside from "../login/BrandAside";
+import * as S from "../login/styles";
 
 const TAMANHO_MINIMO = 8;
+
+const BOTAO_SX = { borderRadius: "10px", py: 1.25 } as const;
+
+const ADORNO_CADEADO = {
+  input: {
+    startAdornment: (
+      <InputAdornment position="start">
+        <LockOutlined fontSize="small" />
+      </InputAdornment>
+    ),
+  },
+};
 
 /**
  * Página pública do link de senha (docs/permissoes.md, D48): primeiro acesso
  * ou redefinição. A escola vem dentro do token, então o link funciona sem
- * mais nada na URL.
+ * mais nada na URL. Mesmo layout do login.
  */
 function NovaSenhaContent() {
+  const { setTheme } = useTheme();
   const token = useBrainSearchParams("token");
   const [info, setInfo] = useState<InformacaoLinkSenhaResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -28,8 +46,12 @@ function NovaSenhaContent() {
   const [concluido, setConcluido] = useState(false);
 
   useEffect(() => {
+    setTheme("light");
+  }, [setTheme]);
+
+  useEffect(() => {
     if (!token) {
-      setLinkInvalido("Link incompleto. Abra o link do e-mail de novo.");
+      setLinkInvalido("Link incompleto. Abra de novo o link do e-mail.");
       setCarregando(false);
       return;
     }
@@ -60,109 +82,118 @@ function NovaSenhaContent() {
     }
   }
 
-  const primeiroAcesso = info?.finalidade === "DEFINIR";
+  const irParaLogin = (
+    <Button
+      component={NextLink}
+      href="/login"
+      variant="contained"
+      fullWidth
+      size="large"
+      endIcon={<ArrowForwardRounded />}
+      sx={BOTAO_SX}
+    >
+      Ir para o login
+    </Button>
+  );
+
+  let conteudo: React.ReactNode;
+
+  if (carregando) {
+    conteudo = <CircularProgress sx={{ alignSelf: "center" }} />;
+  } else if (linkInvalido || !info) {
+    conteudo = (
+      <>
+        <div>
+          <h1>Link indisponível</h1>
+          <p className="lede">Use &quot;Esqueci a senha&quot; no login para receber um novo.</p>
+        </div>
+        <Alert severity="error">{linkInvalido ?? "Este link é inválido ou expirou."}</Alert>
+        {irParaLogin}
+      </>
+    );
+  } else if (concluido) {
+    conteudo = (
+      <>
+        <CheckCircleOutlineRounded color="success" sx={{ fontSize: 48 }} />
+        <div>
+          <h1>Senha salva</h1>
+          <p className="lede">
+            Entre com o login <strong>{info.login}</strong> e a senha nova.
+          </p>
+        </div>
+        {irParaLogin}
+      </>
+    );
+  } else {
+    conteudo = (
+      <>
+        <div>
+          <h1>{info.finalidade === "DEFINIR" ? "Defina sua senha" : "Crie uma senha nova"}</h1>
+          <p className="lede">
+            Olá, {info.nome}. Seu login é <strong>{info.login}</strong>.
+          </p>
+        </div>
+
+        <form onSubmit={salvar}>
+          <TextField
+            fullWidth
+            label="Senha nova"
+            type="password"
+            margin="normal"
+            placeholder="••••••••"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            error={curta}
+            helperText={`Pelo menos ${TAMANHO_MINIMO} caracteres.`}
+            autoComplete="new-password"
+            required
+            autoFocus
+            disabled={enviando}
+            slotProps={ADORNO_CADEADO}
+          />
+          <TextField
+            fullWidth
+            label="Repita a senha"
+            type="password"
+            margin="normal"
+            placeholder="••••••••"
+            value={confirmacao}
+            onChange={(e) => setConfirmacao(e.target.value)}
+            error={diferentes}
+            helperText={diferentes ? "As senhas não coincidem." : " "}
+            autoComplete="new-password"
+            required
+            disabled={enviando}
+            slotProps={ADORNO_CADEADO}
+          />
+          {erro && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {erro}
+            </Alert>
+          )}
+          <Button
+            type="submit"
+            variant="contained"
+            fullWidth
+            size="large"
+            endIcon={!enviando && <ArrowForwardRounded />}
+            sx={{ ...BOTAO_SX, mt: 1 }}
+            disabled={enviando || !senha || !confirmacao || curta || diferentes}
+          >
+            {enviando ? <CircularProgress size={22} color="inherit" /> : "Salvar senha"}
+          </Button>
+        </form>
+      </>
+    );
+  }
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 2,
-        backgroundColor: "#f5f5f5",
-      }}
-    >
-      <Paper elevation={3} sx={{ padding: { xs: 3, sm: 4 }, maxWidth: 440, width: "100%" }}>
-        {carregando && (
-          <Box display="flex" justifyContent="center" py={4}>
-            <CircularProgress />
-          </Box>
-        )}
-
-        {!carregando && linkInvalido && (
-          <Box display="flex" flexDirection="column" gap={2}>
-            <Typography variant="h5" component="h1">
-              Link indisponível
-            </Typography>
-            <Alert severity="error">{linkInvalido}</Alert>
-            <Typography variant="body2" color="text.secondary">
-              Na tela de login, use &quot;Esqueci a senha&quot; para receber um link novo, ou peça à
-              secretaria.
-            </Typography>
-            <Button component={NextLink} href="/login" variant="contained">
-              Ir para o login
-            </Button>
-          </Box>
-        )}
-
-        {!carregando && info && concluido && (
-          <Box display="flex" flexDirection="column" alignItems="center" gap={2} textAlign="center">
-            <CheckCircleIcon sx={{ fontSize: 64, color: "success.main" }} />
-            <Typography variant="h5" component="h1">
-              Senha salva
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Agora é só entrar com o login <strong>{info.login}</strong> e a senha nova.
-            </Typography>
-            <Button component={NextLink} href="/login" variant="contained" fullWidth>
-              Ir para o login
-            </Button>
-          </Box>
-        )}
-
-        {!carregando && info && !concluido && (
-          <form onSubmit={salvar}>
-            <Typography variant="h5" component="h1" gutterBottom>
-              {primeiroAcesso ? "Defina sua senha" : "Crie uma senha nova"}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Olá, {info.nome}. Seu login é <strong>{info.login}</strong>.
-            </Typography>
-            <TextField
-              fullWidth
-              margin="normal"
-              type="password"
-              label="Senha nova"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              error={curta}
-              helperText={`Pelo menos ${TAMANHO_MINIMO} caracteres.`}
-              autoComplete="new-password"
-              required
-              autoFocus
-            />
-            <TextField
-              fullWidth
-              margin="normal"
-              type="password"
-              label="Repita a senha"
-              value={confirmacao}
-              onChange={(e) => setConfirmacao(e.target.value)}
-              error={diferentes}
-              helperText={diferentes ? "As senhas não coincidem." : " "}
-              autoComplete="new-password"
-              required
-            />
-            {erro && (
-              <Alert severity="error" sx={{ mt: 1 }}>
-                {erro}
-              </Alert>
-            )}
-            <Button
-              type="submit"
-              variant="contained"
-              fullWidth
-              size="large"
-              sx={{ mt: 2 }}
-              disabled={enviando || !senha || !confirmacao || curta || diferentes}
-            >
-              {enviando ? "Salvando..." : "Salvar senha"}
-            </Button>
-          </form>
-        )}
-      </Paper>
-    </Box>
+    <S.LoginWrapper>
+      <BrandAside />
+      <S.Main>
+        <S.FormBox>{conteudo}</S.FormBox>
+      </S.Main>
+    </S.LoginWrapper>
   );
 }
 
@@ -170,16 +201,12 @@ export default function NovaSenhaPage() {
   return (
     <Suspense
       fallback={
-        <Box
-          sx={{
-            minHeight: "100vh",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <CircularProgress />
-        </Box>
+        <S.LoginWrapper>
+          <BrandAside />
+          <S.Main>
+            <CircularProgress />
+          </S.Main>
+        </S.LoginWrapper>
       }
     >
       <NovaSenhaContent />

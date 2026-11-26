@@ -6,6 +6,7 @@ import br.com.brain.usuario.dto.AutenticacaoDto;
 import br.com.brain.infra.multitenancy.TenantContext;
 import br.com.brain.escola.EscolaService;
 import br.com.brain.escola.dto.EscolaLoginDto;
+import br.com.brain.exception.ErrosSistema;
 import br.com.brain.usuario.LinkDeSenhaService;
 import br.com.brain.usuario.UsuarioService;
 import br.com.brain.usuario.dto.EsqueciSenhaDto;
@@ -43,8 +44,10 @@ public class AutenticacaoController {
 
         var authenticationToken = new UsernamePasswordAuthenticationToken(dados.email(), dados.senha());
         var authentication = manager.authenticate(authenticationToken);
-        var tokenAcesso = tokenService.gerarAutenticationToken((DadosAutenticacao) authentication.getPrincipal(), tenantId);
-        var refreshToken = tokenService.gerarRefreshToken((DadosAutenticacao) authentication.getPrincipal(), tenantId);
+        var login = (DadosAutenticacao) authentication.getPrincipal();
+        var tokenAcesso = tokenService.gerarAutenticationToken(login, tenantId);
+        var refreshToken = tokenService.gerarRefreshToken(login, tenantId);
+        usuarioService.registrarAcesso(login);
 
         return ResponseEntity.ok(new AccessTokenDto(tokenAcesso, refreshToken));
     }
@@ -89,6 +92,10 @@ public class AutenticacaoController {
 
         var usuarioId = Long.valueOf(tokenService.getSubject(dados.refreshToken()));
         var usuario = usuarioService.recuperarUsuarioPorId(usuarioId);
+        // Sem isto, um login desativado renovaria a sessão para sempre (D54).
+        if (!usuario.podeEntrar()) {
+            throw new ErrosSistema.LoginDesativadoException();
+        }
 
         var tokenAcesso = tokenService.gerarAutenticationToken(usuario, tenantId);
         var refreshToken = tokenService.gerarRefreshToken(usuario, tenantId);

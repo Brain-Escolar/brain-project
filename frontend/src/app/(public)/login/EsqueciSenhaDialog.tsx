@@ -4,14 +4,18 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  MenuItem,
+  InputAdornment,
   TextField,
 } from "@mui/material";
+import MailOutlineRounded from "@mui/icons-material/MailOutlineRounded";
+import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
+import BrainDropdownField from "@/components/brainForms/_base/brainDropdownField/brainDropdownField";
 import { usuarioApi } from "@/services/api";
 import { EscolaLoginResponse } from "@/services/domains/escola/response";
 
@@ -71,43 +75,54 @@ export default function EsqueciSenhaDialog({
         <DialogContent>
           {enviado ? (
             <Alert severity="success">
-              Se houver um login com esse e-mail nesta escola, enviamos um link para o e-mail
-              pessoal cadastrado. O link vale por 1 hora. Se não chegar, confira a caixa de spam ou
-              fale com a secretaria.
+              Se houver um login com esse e-mail, enviamos um link para o e-mail pessoal
+              cadastrado. Ele vale por 1 hora; se não chegar, confira o spam ou fale com a
+              secretaria.
             </Alert>
           ) : (
             <>
-              <DialogContentText sx={{ mb: 2 }}>
+              <DialogContentText>
                 Informe o e-mail que você usa para entrar. Enviaremos um link para criar uma senha
                 nova.
               </DialogContentText>
-              <TextField
-                select
-                fullWidth
-                margin="dense"
+              <BrainDropdownField
                 label="Escola"
+                size="medium"
+                margin="normal"
                 value={escola}
-                onChange={(e) => setEscola(e.target.value)}
+                onChange={(v) => setEscola(v ?? "")}
+                disabled={enviando}
                 required
-              >
-                {escolas.map((item) => (
-                  <MenuItem key={item.codigo} value={item.codigo}>
-                    {item.nome}
-                  </MenuItem>
-                ))}
-              </TextField>
+                startAdornment={
+                  <InputAdornment position="start">
+                    <SchoolOutlined fontSize="small" />
+                  </InputAdornment>
+                }
+                options={escolas.map((item) => ({ key: item.codigo, value: item.nome }))}
+              />
               <TextField
                 fullWidth
-                margin="dense"
-                label="E-mail de login"
+                label="E-mail"
                 type="email"
+                margin="normal"
+                placeholder="seu.email@escola.edu.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                disabled={enviando}
                 required
                 autoFocus
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <MailOutlineRounded fontSize="small" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
               />
               {erro && (
-                <Alert severity="error" sx={{ mt: 2 }}>
+                <Alert severity="error" sx={{ mt: 1 }}>
                   {erro}
                 </Alert>
               )}
@@ -121,13 +136,14 @@ export default function EsqueciSenhaDialog({
             </Button>
           ) : (
             <>
-              <Button variant="outlined" onClick={onClose}>
+              <Button variant="outlined" color="inherit" onClick={onClose} disabled={enviando}>
                 Cancelar
               </Button>
               <Button
                 type="submit"
                 variant="contained"
                 disabled={enviando || !email.trim() || !escola}
+                startIcon={enviando ? <CircularProgress size={16} /> : undefined}
               >
                 {enviando ? "Enviando..." : "Enviar link"}
               </Button>

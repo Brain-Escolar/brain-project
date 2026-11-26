@@ -28,8 +28,13 @@ export interface UsuarioListaResponse {
   perfisComAcessoIndividual: PerfilNomeEnum[];
   /** Perfis em que a pessoa não abre nenhuma tela: sem grupo ativo nem acesso individual. */
   perfisSemAcesso: PerfilNomeEnum[];
+  emailPessoalMascarado: string | null;
   situacao: SituacaoLogin;
   motivoDesativacao: MotivoDesativacao | null;
+  /** Último login (ISO, horário da escola). Nulo: não entrou desde que o registro começou. */
+  ultimoAcesso: string | null;
+  /** As mesmas ações do detalhe, para o menu da linha. */
+  acoes: AcoesLoginResponse;
 }
 
 export interface GrupoFiltroResponse {
@@ -43,8 +48,13 @@ export interface GrupoFiltroResponse {
 export interface AcoesLoginResponse {
   desativar: boolean;
   reativar: boolean;
-  reenviarVerificacao: boolean;
-  enviarRedefinicao: boolean;
+  /**
+   * Link de senha: primeiro acesso para quem não verificou, redefinição para quem
+   * já entra. Falso no login desativado e sem e-mail pessoal.
+   */
+  redefinirSenha: boolean;
+  /** Cadastrar ou corrigir o e-mail pessoal, para onde vão os links. */
+  alterarEmailPessoal: boolean;
   /** Por que nada pode ser feito (sem permissão, o próprio login, fora do alcance). */
   bloqueio: string | null;
 }
@@ -63,6 +73,7 @@ export interface UsuarioDetalheResponse {
   perfis: PerfilNomeEnum[];
   situacao: SituacaoLogin;
   motivoDesativacao: MotivoDesativacao | null;
+  ultimoAcesso: string | null;
   origens: OrigemCadastroResponse[];
   acoes: AcoesLoginResponse;
   /** Seções que quem vê pode abrir, além de cabeçalho e login. */

@@ -4,6 +4,7 @@ import br.com.brain.autenticacao.MotivoDesativacao;
 import br.com.brain.autenticacao.SituacaoLogin;
 import br.com.brain.enums.PerfilNome;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -24,6 +25,7 @@ public record UsuarioDetalheDto(
         List<PerfilNome> perfis,
         SituacaoLogin situacao,
         MotivoDesativacao motivoDesativacao,
+        LocalDateTime ultimoAcesso,
         List<OrigemCadastroDto> origens,
         AcoesLoginDto acoes,
         SecoesDto secoes,
