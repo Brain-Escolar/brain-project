@@ -45,6 +45,10 @@ public class SecurityFilter extends OncePerRequestFilter {
                 var usuario = repository.findByEmailIgnoreCaseAndVerificadoTrue(subject)
                         .orElseThrow(() -> new ErrosSistema.TokenInvalidoOuExpiradoException(
                                 "Token inválido ou expirado"));
+                // A desativação vale na hora, e não quando o token vencer (D54).
+                if (!usuario.podeEntrar()) {
+                    throw new ErrosSistema.LoginDesativadoException();
+                }
 
                 var authentication = new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -53,6 +57,9 @@ public class SecurityFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (ErrosSistema.TokenInvalidoOuExpiradoException ex) {
             responderErro(response, HttpServletResponse.SC_UNAUTHORIZED, "TOKEN_INVALIDO_OU_EXPIRADO",
+                    ex.getMessage(), request.getRequestURI());
+        } catch (ErrosSistema.LoginDesativadoException ex) {
+            responderErro(response, HttpServletResponse.SC_UNAUTHORIZED, ErrosSistema.LoginDesativadoException.CODIGO,
                     ex.getMessage(), request.getRequestURI());
         } finally {
             TenantContext.clear();

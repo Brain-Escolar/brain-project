@@ -9,6 +9,7 @@ import { PerfilAtivoProvider } from "@/contexts/PerfilAtivoContext";
 import GuardaDeTela from "@/components/guardaDeTela/GuardaDeTela";
 import { AnoLetivoProvider } from "@/contexts/AnoLetivoContext";
 import AvisoAnoLetivo from "@/components/seletorAnoLetivo/AvisoAnoLetivo";
+import SincronizaEscola from "@/components/escolaAtual/SincronizaEscola";
 import * as S from "./styles";
 import { Container } from "@mui/material";
 
@@ -16,6 +17,7 @@ function PrivateLayoutContent({ children }: { children: React.ReactNode }) {
 
   return (
     <S.Container>
+      <SincronizaEscola />
       <AppBar />
       <S.Content>
         <Container maxWidth="lg" sx={{ py: 2 }}>

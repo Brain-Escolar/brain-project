@@ -1,5 +1,6 @@
 "use client";
 import { RoutesEnum } from "@/enums";
+import { destinoDeVolta } from "@/utils/origemDeNavegacao";
 import {
   mapFormDataToProfessorPostRequest,
   mapFormDataToProfessorPutRequest,
@@ -350,14 +351,14 @@ function ProfessorPageContent() {
         const professorData = mapFormDataToProfessorPostRequest(data);
         await createProfessor.mutateAsync(professorData);
       }
-      router.push(RoutesEnum.PROFESSOR_LISTA);
+      router.push(destinoDeVolta(RoutesEnum.PROFESSOR_LISTA));
     } catch (error) {
       console.error("Erro ao salvar professor:", error);
     }
   }
 
   function handleCancel() {
-    router.push(RoutesEnum.PROFESSOR_LISTA);
+    router.push(destinoDeVolta(RoutesEnum.PROFESSOR_LISTA));
   }
 
   const isSaving = createProfessor.isPending || updateProfessor.isPending;

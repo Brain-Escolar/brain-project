@@ -4,6 +4,7 @@ import { useGoogleLogin } from "@/hooks/useGoogleLogin";
 import { escolaApi, loginApi } from "@/services/api";
 import { setAccessToken } from "@/utils/auth";
 import {
+  Alert,
   Button,
   Checkbox,
   CircularProgress,
@@ -24,20 +25,25 @@ import { Suspense, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import * as S from "./styles";
 import BrainDropdownField from "@/components/brainForms/_base/brainDropdownField/brainDropdownField";
+import { rotaInicialDoPerfil } from "@/constants/routesConfig";
+import { parseRoles, perfilPrincipal } from "@/utils/perfis";
+import BrandAside from "./BrandAside";
+import { useCorEscola } from "@/contexts/CorEscolaContext";
+import EsqueciSenhaDialog from "./EsqueciSenhaDialog";
 
-/** Painel da marca (esquerda) — wordmark, pitch e mascote Brainy. */
-function BrandAside() {
-  return (
-    <S.Aside>
-      <S.AsideLogo src="/brand/logo/brain-wordmark-branco.svg" alt="Brain" />
-      <S.Pitch>
-        <h2>A gestão escolar inteligente da sua instituição.</h2>
-        <p>Acompanhe desempenho, frequência e comunicação — tudo em um só lugar, todos os dias.</p>
-      </S.Pitch>
-      <S.AsideFoot>© 2026 Brain · Gestão Escolar</S.AsideFoot>
-      <S.Mascot src="/brand/brainy/brainy-front-rgb.png" alt="" aria-hidden />
-    </S.Aside>
-  );
+function decodificarPerfis(token: string): string | null {
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join(""),
+    );
+    return JSON.parse(json).role ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function LoginContent() {
@@ -46,6 +52,9 @@ function LoginContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [esqueciAberto, setEsqueciAberto] = useState(false);
+  // Vem do cliente HTTP quando o login foi desativado com a sessão aberta.
+  const sessaoDesativada = searchParams.get("sessao") === "desativada";
   const { loginWithGoogle, isLoading: googleLoading } = useGoogleLogin();
 
   // TEMPORÁRIO: seleção manual da escola no login. Remover quando a escola
@@ -56,6 +65,14 @@ function LoginContent() {
     queryFn: () => escolaApi.listarParaLogin(),
   });
   const escolaValida = escolas.some((escola) => escola.codigo === codigoEscola);
+
+  // O login aparece na cor da escola escolhida. A cor fica guardada, então a
+  // primeira tela depois de entrar (por senha ou pelo Google) já abre nela.
+  const { aplicarCor } = useCorEscola();
+  const corDaEscola = escolas.find((escola) => escola.codigo === codigoEscola)?.cor;
+  useEffect(() => {
+    if (corDaEscola) aplicarCor(corDaEscola);
+  }, [corDaEscola, aplicarCor]);
 
   useEffect(() => {
     setTheme("light");
@@ -85,43 +102,12 @@ function LoginContent() {
       // Salva também no localStorage para as requisições automáticas
       setAccessToken(response.tokenAcesso);
 
-      try {
-        const base64Url = response.tokenAcesso.split(".")[1];
-        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-        const jsonPayload = decodeURIComponent(
-          atob(base64)
-            .split("")
-            .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-            .join(""),
-        );
-
-        const payload = JSON.parse(jsonPayload);
-        const role = payload.role.replace(/[\[\]]/g, ""); // Remove os colchetes
-
-        let redirectPath = "/";
-        switch (role) {
-          case "ESTUDANTE":
-            redirectPath = "/aluno";
-            break;
-          case "PROFESSOR":
-            redirectPath = "/";
-            break;
-          case "ADMIN":
-            redirectPath = "/aluno";
-            break;
-          case "DIRETOR":
-            redirectPath = "/";
-            break;
-        }
-
-        toast.success("Login realizado com sucesso!");
-
-        window.location.href = redirectPath;
-      } catch (decodeError) {
-        console.log("Erro ao decodificar token:", decodeError);
-        toast.success("Login realizado com sucesso!");
-        window.location.href = "/";
-      }
+      // Cada perfil vai para a rota inicial dele, a mesma do middleware. Ler só o
+      // primeiro perfil da claim deixava quem acumula perfis, a secretaria e o
+      // admin presos em "Redirecionando...".
+      const perfis = parseRoles(decodificarPerfis(response.tokenAcesso));
+      toast.success("Login realizado com sucesso!");
+      window.location.href = perfis.length > 0 ? rotaInicialDoPerfil(perfilPrincipal(perfis)) : "/";
     } catch (error) {
       if (error instanceof Error) {
         console.log("message", error.message);
@@ -153,6 +139,12 @@ function LoginContent() {
             <h1>Bem-vindo de volta</h1>
             <p className="lede">Entre com sua conta institucional para continuar.</p>
           </div>
+
+          {sessaoDesativada && (
+            <Alert severity="warning">
+              Seu login foi desativado e a sessão foi encerrada. Fale com a secretaria da escola.
+            </Alert>
+          )}
 
           <form onSubmit={onSubmitLogin}>
             {/* TEMPORÁRIO: seleção manual da escola — remover junto com o state codigoEscola. */}
@@ -217,7 +209,9 @@ function LoginContent() {
                 label="Manter conectada"
                 slotProps={{ typography: { fontSize: "0.833rem" } }}
               />
-              <S.MiniLink type="button">Esqueci a senha</S.MiniLink>
+              <S.MiniLink type="button" onClick={() => setEsqueciAberto(true)} disabled={disabled}>
+                Esqueci a senha
+              </S.MiniLink>
             </S.Row>
 
             <Button
@@ -259,6 +253,13 @@ function LoginContent() {
             Continuar com Google
           </Button>
         </S.FormBox>
+        <EsqueciSenhaDialog
+          open={esqueciAberto}
+          onClose={() => setEsqueciAberto(false)}
+          emailInicial={email}
+          codigoEscola={escolaValida ? codigoEscola : ""}
+          escolas={escolas}
+        />
       </S.Main>
     </S.LoginWrapper>
   );

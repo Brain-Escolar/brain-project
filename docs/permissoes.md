@@ -58,6 +58,25 @@ Na implantação, cada perfil ganha um grupo padrão com tudo o que já acessa h
 | D40 (04/11) | A fila de aprovação de bolsa é também de DIRETOR e ADMIN, como a de preço. | Na main ela é só de SECRETARIO e FINANCEIRO, embora a V118 diga que "a direção abre a tela". Revê a D35 nesse ponto e diverge da main até corrigirem lá (seção 12, item 12). |
 | D41 (04/11) | Conceder perfil a quem já tem login também vincula ao grupo padrão, a não ser que a pessoa já esteja em outro grupo normal daquele perfil. | O `concederPerfil`, da main, adicionava o perfil sem vincular. A exceção vem do `revogarPerfil`, também da main: quem perde o perfil continua nos grupos, e entrar no padrão ao voltar desfaria uma restrição (RP2). Seção 8.4. |
 | D42 (04/11) | A regra "perfil OU tela" (D26) vale também para as áreas que a main trancou por perfil (`/produto/**`, `/dados-pessoais/**`) e para `/financeiro/**` e `/contratos/**`. | Sem isso, quem recebe a tela por acesso individual abre a página e toma 403. O estorno pede o controle, não a tela (D39). Seção 8.2. |
+| D43 (16/11) | A tela de Usuários (`/usuarios`) entra no catálogo como `USUARIOS`, com cinco controles, e deixa de ser rota livre. Usuários é a visão por pessoa; Grupos, a visão por regra. A tela não cria pessoas nem logins, que continuam nascendo nas telas de cada área. Sai em fatias: lista e login primeiro, depois perfis e acesso efetivo, depois grupos e acessos individuais. | V127 e seções 6.1, 6.3, 8.7 e 9.8. A proposta completa tem as decisões U1 a U16 e as regras RU1 a RU10. |
+| D44 (16/11) | A checagem no servidor é "perfil gestor OU controle", no molde do `PerfilOuTela`. ADMIN e DIRETOR passam pelo perfil, sempre. Qualquer outro perfil passa só pelo controle, e o código nunca testa "é secretaria". A tela e os controles de gestão ficam no `ControlesDeGestao`, e o acesso individual não os concede fora do teto do perfil (U14). | `/usuarios/**` exige a tela ou o perfil no `SecurityConfigurations`; cada ação confere o controle no `GestaoUsuariosService`. O cálculo (seção 5) também descarta gestão gravada num grupo individual fora do teto. |
+| D45 (16/11) | Teto: ADMIN e DIRETOR com a tela e os cinco controles; SECRETARIO com a tela e `USUARIO.LOGIN.GERENCIAR`. Só o grupo padrão do DIRETOR recebe os itens. O da secretaria fica sem nada, e a escola libera num grupo dela se quiser. | É o primeiro caso em que o grupo padrão não recebe todo o teto do perfil (seção 10). |
+| D46 (16/11) | Alcance (RU2): o ADMIN age sobre todos; o DIRETOR, sobre todos menos quem tem ADMIN; qualquer outro perfil com o controle, sobre quem não tem ADMIN nem DIRETOR. A secretaria, portanto, desativa aluno, responsável, professor, orientador e outro secretário, mas não a direção. Ninguém altera o próprio acesso (RU1). A escola nunca fica sem ADMIN ativo e verificado (RU7). | `AlcanceGestaoUsuarios`, uma regra só. Para dar a outro perfil um alcance diferente, muda-se só ela. |
+| D47 (16/11) | O login desativado tem motivo: `SEM_PERFIL`, quando a pessoa ficou sem papel nenhum (desmatrícula, desligamento), e `ADMINISTRATIVA`, pela tela. A tela não reativa `SEM_PERFIL`: ele volta sozinho quando a pessoa recebe um perfil de novo. Uma rematrícula não desfaz a `ADMINISTRATIVA`. O link de verificação não religa um login desativado (F4). | Coluna `motivo_desativacao` (V127). Quem já estava verificado e desligado recebeu `SEM_PERFIL`. O DELETE de login saiu (U4). |
+| D48 (16/11) | Link de senha único para definir (primeiro acesso, que também verifica) e redefinir. Vai sempre para o e-mail pessoal (`dados_pessoais.email`), com a escola dentro de um token assinado e um código de uso único no banco. Sem e-mail pessoal, a redefinição pela gestão é bloqueada. "Esqueci a senha" passa a funcionar e responde igual exista ou não o login (F5). | `LinkDeSenhaService`, `POST /login/esqueci-minha-senha`, `GET`/`POST /login/nova-senha` e a página pública `/nova-senha`. Substitui o reenvio do e-mail de verificação, que exigia a senha em texto puro. O token antigo fica só para o link de verificação. |
+| D49 (16/11) | Conceder e remover perfil passa pelo Envers (F6), e `dados_autenticacao.dados_pessoais_id` é único (uma linha por pessoa com login). | V127: `dados_pessoais_perfis_AUD`, o UNIQUE e os tokens do Google como TEXT no `_AUD`. Se houver duplicata, a migration para com o id repetido na mensagem. |
+| D50 (16/11) | A tela de Usuários concede e remove DIRETOR, ORIENTADOR e SECRETARIO, e o ADMIN para quem é ADMIN (U7, U13). Os outros perfis aparecem sem ação (RU6). Conceder põe a pessoa no grupo padrão só se ela não tiver nenhum grupo normal no perfil; quem volta ao perfil volta aos grupos de antes (RU3). Remover guarda os vínculos (RU4) e não tira o único perfil (RU5) nem o ADMIN do último administrador ativo (RU7). Perfil de funcionário não vai para quem só tem ESTUDANTE. | `PerfisUsuarioService` e `RegrasDePerfil`. Antes de confirmar, o diálogo mostra a prévia (`…/previa`): grupos que voltam ou o padrão, o que o perfil vai abrir com o dado sensível marcado, o que abre direto no servidor e, ao remover, se a pessoa é a última com o perfil (RU10). |
+| D51 (16/11) | Conceder SECRETARIO cria o registro `secretarios` na mesma transação, e a tela nunca o apaga. A equipe e a distribuição da fila do CRM passam a ser quem tem o registro, o perfil e o login ativo (RU9). Ao remover, a prévia avisa quantos leads ativos estão com a pessoa. | `SecretarioRepository.findAtendentes`, usado pelo `ProcessoMatriculaService` no lugar do `findAll`. Os leads não são reatribuídos sozinhos. |
+| D52 (16/11) | Acesso efetivo de outra pessoa (`USUARIO.ACESSOS.VER`): por perfil, cada tela e ação com a origem (grupo, acesso individual ou teto do ADMIN), os grupos inativos marcados, os grupos guardados de perfis que ela não tem mais e, à parte, o que o perfil abre direto no servidor. | `AcessoEfetivoCalculo`, com as regras do `PermissoesUsuarioService` (um teste confere que as duas contas batem). A lista do servidor é `AcessoDiretoDoPerfil`, espelho escrito à mão das regras por perfil do `SecurityConfigurations`: mudou lá, muda aqui. |
+| D53 (26/11) | Uma ação só, "Redefinir senha", no lugar de "Reenviar verificação" e "Redefinir senha". O servidor escolhe o link pela situação, como o "Esqueci a senha": primeiro acesso (72 horas, também verifica) para quem não verificou e redefinição (1 hora) para quem já entra. As ações de login também ficam no menu de três pontinhos de cada linha da lista, com o mesmo `acoes` do detalhe. Quem tem `USUARIO.LOGIN.GERENCIAR` cadastra ou corrige o e-mail pessoal na página da pessoa, com as mesmas travas (RU1, alcance). É o mesmo campo do cadastro de origem, o login não muda e um link pendente deixa de valer. | O responsável não tem tela de origem com link, e o ADMIN e o diretor sem cadastro de área não têm tela nenhuma: sem isto, quem não tem e-mail pessoal nunca recebia o link. `POST …/login/reenviar-verificacao` saiu. `dados_pessoais.email` é único (V31): a tela recusa o e-mail de outra pessoa antes de gravar. |
+| D54 (26/11) | A desativação vale na hora. O `SecurityFilter`, o `/login/atualizar-token` e o login pelo Google recusam o login desativado com 401 `LOGIN_DESATIVADO`, e o frontend encerra a sessão ao receber, com o aviso na tela de login. | Antes, o filtro só conferia `verificado`, e quem era desativado seguia usando o sistema até o token vencer (30 minutos), ou para sempre pelo refresh, que não conferia nada. O login pelo Google entrava mesmo desativado. |
+| D55 (26/11) | Último acesso: gravado a cada login, por senha ou Google, e mostrado na lista (coluna), no detalhe e na exportação. A lista exporta em CSV todos os usuários do filtro aplicado, sem o e-mail pessoal. | Coluna `ultimo_acesso` (V128), fora do Envers: cada login geraria uma revisão. Quem não entrou desde a V128 aparece "Sem registro", por isso não há filtro "nunca entrou" por ora. O refresh não atualiza: conta o login, não a atividade. |
+| D56 (26/11) | **O teto e o menu foram revistos pela D58.** A tela Escola (`/escola`) entra no catálogo como `ESCOLA`, sem controles: quem abre a tela altera o nome da escola e a cor do sistema. A cor é livre (#RRGGBB), com 9 sugestões de tons feitos à mão; cor clara demais para o texto branco dos botões é escurecida ao exibir, e a tela avisa. Teto: ADMIN e DIRETOR, e só o grupo padrão do DIRETOR a recebe. No menu, é item solto do ADMIN, no lugar de Configurações, que não tem página, e fica em Gestão Escolar no do DIRETOR. O módulo gravado é Gestão Escolar (seção 6.5). Todo usuário logado lê o nome e a cor. | V129. O nome e a cor escolhida (sem o ajuste) ficam em `public.escolas` (a cor entrou na `db/sistema/V2`), porque o seletor do login precisa da cor antes de saber o schema. `GET /escola/atual` vale para todo usuário logado. `PUT /escola/atual` vale pelo perfil (DIRETOR, ADMIN) ou pela tela (`PerfilOuTela`). O `AcessoDiretoDoPerfil` ganhou "Dados da escola". |
+| D57 (26/11) | A lista de Usuários ganha o botão "Novo usuário", um menu com os perfis que têm tela de cadastro: Aluno, Professor e Secretário. Cada opção aparece só para quem abre a tela de cadastro dela, e o menu some se não houver nenhuma. A tela de Usuários continua sem criar pessoas (D43): a opção abre o cadastro da área com `?origem=usuarios`, e salvar ou cancelar volta para Usuários. O Aluno vem com o aviso de que o login dele nasce na matrícula, e o dos responsáveis ao salvar. Um rodapé explica que o responsável é cadastrado com o aluno e que Diretor e Orientação se dão a quem já tem login (D50). | Diretor, Orientação, Coordenação e RH não têm cadastro (os controllers estão comentados), e Financeiro e Administração também não. Só os destinos de uma lista fixa valem no `origem` ([origemDeNavegacao.ts](../frontend/src/utils/origemDeNavegacao.ts)), para o parâmetro não virar redirecionamento aberto. Aberto pela área, o cadastro volta para a lista dela, como antes. |
+
+| D58 (01/12) | A tela Escola passa a ser só do ADMIN, e ganha a logomarca. O teto perde o DIRETOR, a tela sai de todo grupo que a tinha e nenhum acesso individual a dá (está no `ControlesDeGestao`, como a gestão de usuários, U14). A logomarca (PNG, JPG ou WebP, até 2 MB, tipo conferido pelo conteúdo; SVG fica de fora porque pode levar script) aparece na barra do topo e no menu do celular no lugar do logo Brain, com o nome da escola embaixo. Sem logomarca, aparece só o nome. | V130 e `db/sistema/V4` (`public.escolas.logo_chave`, a chave no S3). `PUT /escola/atual` e `PUT`/`DELETE /escola/atual/logo` exigem o perfil ADMIN no `SecurityConfigurations`; `GET /escola/atual` devolve `logoUrl`, um link temporário de 12 horas, e o frontend busca de novo a cada 6 horas. Revê a D56. O login e os documentos impressos continuam com a marca Brain. |
+| D59 (01/12) | A página da pessoa em Usuários ganha a aba "Acessos individuais": o mesmo editor da página aberta pela aba Pessoas de um grupo, a partir da pessoa, um perfil por vez (os dela, menos o ADMIN). Vale `USUARIO.ACESSOS_INDIVIDUAIS.GERENCIAR`, RU1 e o alcance (D46); com bloqueio, a aba só explica. | `GET`/`PUT /usuarios/{id}/acessos-individuais?perfil=`, que delegam ao `GrupoUsuarioService` depois das travas da tela de Usuários. O detalhe ganhou `secoes.acessosIndividuais` e `acessosIndividuais` (perfis e bloqueio). O catálogo individual não lista mais o que só vem do teto e está fora dele (gestão de usuários, tela Escola). |
+| D60 (01/12) | Só o ADMIN vê administradores na tela de Usuários. Para os outros (o diretor, a secretaria com a tela), quem tem o perfil ADMIN some da lista, da exportação e do filtro por perfil, e o endereço da página dele responde 404, e não 403, para não contar que ele é administrador. | `FiltrosUsuarios.de(filtro, ocultarAdministradores)` e `GestaoUsuariosService.buscar(id, quemVe)`, usado por detalhe, acesso efetivo, ações de login, perfis e acessos individuais. A tela de grupos não muda: o ADMIN não está em grupos. |
 
 As D28–D32 foram usadas na branch `feature/permissoes-grupos-mult-perfis` (grupos de vários perfis), abandonada em 29/10. Os números ficaram sem uso para não confundir com ela.
 
@@ -208,18 +227,18 @@ WHERE t.ativo = TRUE;
 
 ## 6. Catálogo inicial
 
-O catálogo foi gerado a partir do `routesConfig.tsx`: 84 entradas, 64 rotas distintas e 57 telas no catálogo. O merge da main de 29/10 trouxe mais 7 telas e a área própria do diretor (V125, D35). O de 04/11 trouxe mais 3 e o perfil FINANCEIRO (V126, D37), e hoje são 67 telas. As tabelas abaixo mostram o estado atual.
+O catálogo foi gerado a partir do `routesConfig.tsx`: 84 entradas, 64 rotas distintas e 57 telas no catálogo. O merge da main de 29/10 trouxe mais 7 telas e a área própria do diretor (V125, D35). O de 04/11 trouxe mais 3 e o perfil FINANCEIRO (V126, D37). A tela de Usuários entrou na V127 (D43), a tela Escola na V129 (D56), e hoje são 69 telas. As tabelas abaixo mostram o estado atual.
 
 ### 6.1 Telas por perfil
 
-Em cada perfil, a lista abaixo é ao mesmo tempo o teto e o conteúdo do grupo padrão. Para o ADMIN, é o que ele recebe direto, sem grupo.
+Em cada perfil, a lista abaixo é ao mesmo tempo o teto e o conteúdo do grupo padrão. Para o ADMIN, é o que ele recebe direto, sem grupo. A exceção é `USUARIOS` no teto da secretaria, que não vem no grupo padrão dela (D45).
 
 | Perfil | Telas |
 |---|---|
-| ADMIN (45) | As 31 telas de cadastro listadas abaixo, mais `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `AVALIACOES`, `AVALIACAO_DETALHE`, `AVALIACAO_TURMA_NOTAS`, `DIARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, `RELATORIOS` e as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` |
-| DIRETOR (45) | As 31 telas de cadastro, mais `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` e a área da Direção: `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO` e `RELATORIO_ACOMPANHAMENTO_TURMA` |
+| ADMIN (47) | As 31 telas de cadastro listadas abaixo, mais `USUARIOS`, `ESCOLA`, `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `AVALIACOES`, `AVALIACAO_DETALHE`, `AVALIACAO_TURMA_NOTAS`, `DIARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, `RELATORIOS` e as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` |
+| DIRETOR (47) | As 31 telas de cadastro, mais `USUARIOS`, `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO`, as filas `SECRETARIA_APROVACAO_BOLSA` e `SECRETARIA_APROVACAO_PRECO` e a área da Direção: `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO`, `ESCOLA` e `RELATORIO_ACOMPANHAMENTO_TURMA` |
 | PROFESSOR (14) | `ALUNO_DETALHE`, `MINHAS_TURMAS`, `MINHAS_TURMAS_DETALHE`, `AULAS_DETALHE`, `AULA_CADASTRO`, `AVALIACOES`, `AVALIACAO_DETALHE`, `AVALIACAO_TURMA_NOTAS`, `DIARIO`, `CONTRACHEQUE`, `CALENDARIO`, `COMUNICADOS`, `COMUNICACAO`, `MATERIAIS_COMPLEMENTARES` |
-| SECRETARIO (14) | `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `SECRETARIA_MATRICULAS`, `SECRETARIA_CRM`, `SECRETARIA_FINANCEIRO`, `SECRETARIA_CATALOGO`, `SECRETARIA_APROVACAO_BOLSA`, `SECRETARIA_DOCUMENTOS`, `SECRETARIA_ENTURMACAO`, `SECRETARIA_TURMA_GERENCIAR`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO` |
+| SECRETARIO (14 + 1) | No teto, também `USUARIOS`, que não vem no grupo padrão (D45). `ALUNO_CADASTRO`, `ALUNO_DETALHE`, `SECRETARIA_MATRICULAS`, `SECRETARIA_CRM`, `SECRETARIA_FINANCEIRO`, `SECRETARIA_CATALOGO`, `SECRETARIA_APROVACAO_BOLSA`, `SECRETARIA_DOCUMENTOS`, `SECRETARIA_ENTURMACAO`, `SECRETARIA_TURMA_GERENCIAR`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO` |
 | FINANCEIRO (6) | `SECRETARIA_FINANCEIRO`, `SECRETARIA_CATALOGO`, `SECRETARIA_APROVACAO_BOLSA`, `SECRETARIA_APROVACAO_PRECO`, `ALUNO_LISTA`, `ALUNO_DETALHE` |
 | ORIENTADOR (6) | `ALUNO_DETALHE`, `ORIENTACAO_ALUNOS`, `CALENDARIO`, `COMUNICADOS`, `COMUNICADOS_CADASTRO`, `COMUNICACAO` |
 | ESTUDANTE (6) | `ALUNO_AULA`, `CALENDARIO`, `COMUNICADOS`, `COMUNICACAO`, `MATERIAIS_COMPLEMENTARES`, `RELATORIOS` |
@@ -248,7 +267,7 @@ Assim as escritas desses cadastros têm um código para checar (seção 8.3), e 
 - **Rotas livres**, guardadas só pelo `roles`:
   - `HOME` (`/`), `PERFIL` (`/perfil`) e `HOME_ADMIN` (`/admin`, só do ADMIN desde que o diretor ganhou o painel dele em `/`);
   - as novas `GRUPOS_USUARIOS` (`/grupos-usuarios`), para ADMIN e DIRETOR, e `SEM_ACESSO` (`/sem-acesso`), para todos.
-- **Entradas do `routesConfig` sem página:** `/usuarios`, `/configuracoes`, `/ficha-medica/cadastro` e `/dashAluno/inicio`. No frontend também são livres, para o menu e a guarda as tratarem como antes.
+- **Entradas do `routesConfig` sem página:** `/configuracoes`, `/ficha-medica/cadastro` e `/dashAluno/inicio`. Desde a V129, `/configuracoes` saiu do menu do topo do ADMIN, onde entrou a tela Escola (D56), mas continua como destino do item Configurações do menu do avatar. No frontend também são livres, para o menu e a guarda as tratarem como antes.
 - **Páginas sem entrada no `routesConfig`:** `/minhas-aulas`, `/alerta/detalhamento` e `/ficha-medica/[dadosPessoaisId]`. O middleware já as bloqueia para todos.
 
 ### 6.3 Controles
@@ -274,10 +293,15 @@ Entram só as diferenças que já existem hoje entre perfis dentro de uma mesma 
 | `FICHA_MEDICA.INCLUIR` | `FICHA_MEDICA_RESPONSAVEL` | RESPONSAVEL | Incluir medicação e laudo (`usePermissoes().incluirNaFichaMedica`) | Inclusões em `/portal-responsavel/aluno/{alunoId}/ficha-medica/laudos` e `…/medicacoes` |
 | `GRUPO_USUARIO.HISTORICO.VER` | — (tela de grupos, fora do catálogo) | ADMIN, DIRETOR | Botão "Histórico" no detalhe do grupo (V123) | `GET /grupos-usuarios/{id}/historico` |
 | `PAGAMENTO.ESTORNAR` | `SECRETARIA_FINANCEIRO` | FINANCEIRO | Botão "Estornar" no carnê do aluno | `POST /financeiro/pagamentos/{id}/estorno`: por perfil (FINANCEIRO, DIRETOR, ADMIN) ou pelo controle (D39) |
+| `USUARIO.LOGIN.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR, SECRETARIO (padrão: só DIRETOR, D45) | Desativar e reativar, redefinir senha e corrigir o e-mail pessoal (D53) | `POST /usuarios/{id}/login/*` e `PUT /usuarios/{id}/email-pessoal`: ADMIN e DIRETOR pelo perfil, os outros pelo controle (D44) |
+| `USUARIO.ACESSOS.VER` | `USUARIOS` | ADMIN, DIRETOR | Grupos e acesso efetivo da pessoa (fatia 2) | — (fatia 2) |
+| `USUARIO.GRUPOS.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR | Pôr e tirar a pessoa de grupos (fatia 3) | — (fatia 3) |
+| `USUARIO.PERFIS.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR | Conceder e remover DIRETOR, ORIENTADOR e SECRETARIO (fatia 2) | — (fatia 2) |
+| `USUARIO.ACESSOS_INDIVIDUAIS.GERENCIAR` | `USUARIOS` | ADMIN, DIRETOR | Editor de acessos individuais na página da pessoa (fatia 3) | — (fatia 3) |
 
 ⚠️ Ver a seção 12.
 
-Situação familiar e atendimento psicológico ficam fora do teto de ADMIN e DIRETOR (D9). No total são 17 controles. O ADMIN recebe 9 deles (o de histórico veio na V123). O diretor também recebia 9 até a V125. Hoje recebe 7: ganhou `EVENTO.GERENCIAR` e perdeu `FICHA_MEDICA.EDITAR`, `ALUNO.PRODUTOS.VER` e `ALUNO.MATRICULA.ALTERAR`, como na main, onde ele vê a ficha sem editar, não vê produtos e não tem os botões de matrícula do detalhe (D35).
+Situação familiar e atendimento psicológico ficam fora do teto de ADMIN e DIRETOR (D9). No total são 22 controles. O ADMIN recebe 14 deles (o de histórico veio na V123, e os cinco de Usuários na V127). O diretor também recebia 9 até a V125. Hoje recebe 7: ganhou `EVENTO.GERENCIAR` e perdeu `FICHA_MEDICA.EDITAR`, `ALUNO.PRODUTOS.VER` e `ALUNO.MATRICULA.ALTERAR`, como na main, onde ele vê a ficha sem editar, não vê produtos e não tem os botões de matrícula do detalhe (D35).
 
 ### 6.4 Dependências
 
@@ -291,6 +315,8 @@ As dependências ficam declaradas no código (`DependenciasPermissao`). O endpoi
 | `FICHA_MEDICA.EDITAR` | `FICHA_MEDICA.VER` | — |
 | `SITUACAO_FAMILIAR.EDITAR` | `SITUACAO_FAMILIAR.VER` | — |
 | `ATENDIMENTO_PSICOLOGICO.REGISTRAR` | `ATENDIMENTO_PSICOLOGICO.VER` | — |
+| `USUARIO.GRUPOS.GERENCIAR` | `USUARIO.ACESSOS.VER` | Edita o que a seção de acessos da pessoa mostra. |
+| `USUARIO.ACESSOS_INDIVIDUAIS.GERENCIAR` | `USUARIO.ACESSOS.VER` | O mesmo. |
 
 ### 6.5 Módulos e submódulos (V124, D33)
 
@@ -303,7 +329,7 @@ Os módulos são os do menu (`RoutesModuleEnum`, `MODULE_CONFIG`). Os submódulo
 | Cadastros | Currículo | Grades curriculares, grupos de disciplina, disciplinas e planejamentos anuais (8) |
 | Cadastros | Pedagógico | Aulas, notas, tarefas e alertas, com os cadastros (8) |
 | Rotinas Acadêmicas | — | `CALENDARIO` |
-| Gestão Escolar | — | `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO` |
+| Gestão Escolar | — | `GESTAO_PROFESSORES`, `GESTAO_PROFESSOR_DETALHE`, `GESTAO_ANO_LETIVO`, `ESCOLA` |
 | Relatórios | — | `RELATORIO_ACOMPANHAMENTO_TURMA` |
 | (sem módulo) | — | As outras 28: itens soltos no menu e as páginas internas deles |
 
@@ -312,7 +338,7 @@ Os módulos são os do menu (`RoutesModuleEnum`, `MODULE_CONFIG`). Os submódulo
 - Tela que está no menu: fica no módulo da entrada dela no `routesConfig`, e no setor quando o módulo tem setores.
 - Página interna: fica no módulo da lista de onde se chega a ela, pela mesma regra do breadcrumb (`findListSibling`: mesmo primeiro segmento da rota), desde que algum perfil tenha as duas. Por isso o cadastro e o detalhe do aluno ficam em Pessoas, e `/aluno/aula`, que só o estudante abre, fica sem módulo.
 
-**Um módulo por tela.** O calendário é item solto no menu dos outros perfis e fica em Rotinas Acadêmicas no do diretor. Vale o do menu que tem módulo. Se duas entradas da mesma rota estiverem em módulos diferentes, o teste de consistência quebra e obriga a escolher.
+**Um módulo por tela.** O calendário é item solto no menu dos outros perfis e fica em Rotinas Acadêmicas no do diretor. Vale o do menu que tem módulo. A tela Escola segue a mesma regra: é solta no menu do ADMIN e fica em Gestão Escolar no do diretor (D56). Se duas entradas da mesma rota estiverem em módulos diferentes, o teste de consistência quebra e obriga a escolher.
 
 **Ordem.** A dos módulos é a do menu do diretor (Cadastros, Rotinas Acadêmicas, Gestão Escolar, Relatórios), que o `getMenuModules` monta pela ordem do `ROUTES`. A dos setores é a do `SECTION_CONFIG`.
 
@@ -1049,12 +1075,7 @@ ORDER BY p.nome, dp.nome;
 
 ### 8.5 Segurança: pré-requisitos e cuidados
 
-- **Fechar `/usuario/**`.** O `SecurityConfigurations` libera `/usuario/**` inteiro, então `GET /usuario` (lista de usuários), `GET /usuario/{id}` e `DELETE /usuario/{id}` respondem sem login. A correção:
-  - deixar públicos só `GET /usuario/verificar-conta` e `POST /usuario/redefinir-senha`;
-  - `POST /usuario/alterar-senha` passa a exigir login;
-  - listagem, detalhe e exclusão ficam só para o ADMIN.
-
-  Essas regras entram acima do `permitAll("/**")` para já valerem.
+- **Fechar `/usuario/**`.** O `SecurityConfigurations` libera `/usuario/**` inteiro. Desde a V127 (D43), `GET /usuario`, `GET /usuario/{id}`, `DELETE /usuario/{id}` e `POST /usuario/redefinir-senha` não existem mais: a gestão foi para `/usuarios/**` e a redefinição para `/login/nova-senha`. Sobram `GET /usuario/verificar-conta`, que deve ficar público, e `POST /usuario/alterar-senha`, que deve passar a exigir login. A correção do `verificar-conta` (o `schema` da URL vai direto para o datasource) e da sessão de login desativado é da PR de F1 a F4, separada desta.
 - **Remover o `permitAll("/**")`.** Nenhuma regra que vem abaixo dele no `SecurityConfigurations` nunca rodou. Removê-lo é o que faz as leituras compartilhadas exigirem login (D5). Antes, revise uma a uma as regras de baixo, porque elas passarão a valer.
 - **Não colocar permissões em `getAuthorities()`.** O [TokenService.java](../backend/src/main/java/br/com/brain/autenticacao/TokenService.java) grava `getAuthorities().toString()` no claim `role`, que o frontend lê com `parseRoles`. O claim incharia e a leitura quebraria.
 - **Não colocar permissões no JWT.** O token cresceria, e as mudanças levariam até 30 minutos (a validade do token) para valer. O frontend busca `GET /permissoes/me`.
@@ -1081,6 +1102,58 @@ ORDER BY p.nome, dp.nome;
 - **Controllers:** para cada linha da tabela 6.3, 403 sem o controle e 200 com ele.
 
 **Já existem (08/10):** `PermissoesUsuarioServiceIntegracaoTest` cobre o cálculo de `/permissoes/me`: grupo padrão, sem grupo, grupo inativo, perfil perdido, dois perfis, item fora do teto, ADMIN com o teto inteiro, DIRETOR por grupo, vínculo no cadastro e vínculo repetido. Desde 04/11, os mesmos testes cobrem os dados das telas (D36): só as liberadas, o teto inteiro do ADMIN com o submódulo, perfil perdido, dois perfis e acesso individual. `PermissaoControllerTest` cobre o login exigido e o formato da resposta. Desde 15/10, `AcessosIndividuaisIntegracaoTest` cobre a seção 4.1: soma com o grupo, valer sem grupo, grupo inativo, as regras de um grupo, as recusas, o grupo individual apagado quando fica vazio e escondido dos endpoints de grupo, o contador da aba Pessoas e pessoas com o mesmo nome. Depois da D22, cobre também passar do teto (com dado sensível), o grupo normal ainda preso ao teto e o catálogo individual. `PerfilOuTelaTest` cobre a D26 pelo CRM: secretaria e diretor entram pelo perfil; o professor só entra depois de ganhar a tela. Desde 04/11, cobre também as áreas do FINANCEIRO, o estorno pelo perfil e pelo controle (D39), a aprovação de preço, o catálogo e a busca de pessoa (D42). `PermissoesUsuarioServiceIntegracaoTest` ganhou o teto do FINANCEIRO, da secretaria e da direção (D37–D40) e a concessão a quem já tem login, com e sem grupo menor (D41). `UsuarioServiceTest` confere que o `concederPerfil` só vincula quando o perfil é novo.
+
+### 8.7 Tela de Usuários (D43–D55)
+
+**Fatia 1, entregue em 16/11:** lista, cabeçalho e login. Pacote `br.com.brain.usuario.gestao`.
+
+| Endpoint | O que faz | Quem |
+|---|---|---|
+| `GET /usuarios` | Lista paginada no servidor, uma linha por pessoa com login. Filtros: `busca` (nome, nome social, login), `perfil`, `grupoId`, `situacao`, `semAcesso`, `comAcessoIndividual`. Ordena por nome. | A tela `USUARIOS`, ou ADMIN e DIRETOR pelo perfil |
+| `GET /usuarios/grupos` | Grupos normais para o filtro | O mesmo |
+| `GET /usuarios/{dadosPessoaisId}` | Cabeçalho: login, e-mail pessoal mascarado, perfis, situação, motivo, cadastros de origem e as ações que quem vê pode fazer agora (`acoes`), com o motivo quando não pode | O mesmo |
+| `POST /usuarios/{id}/login/desativar` e `…/reativar` | Desativação administrativa e a volta dela (D47) | `USUARIO.LOGIN.GERENCIAR`, alcance (D46), RU1 e RU7 |
+| `POST /usuarios/{id}/login/redefinir-senha` | Link de senha para o e-mail pessoal: primeiro acesso para quem não verificou, redefinição para quem já entra (D53). Bloqueia sem e-mail pessoal e no login desativado | O mesmo |
+
+**Situação do login**, em `DadosAutenticacao.getSituacao` e igual no filtro: com motivo, "Desativado"; sem motivo e sem verificação, "Aguardando verificação"; verificado e ativo, "Ativo".
+
+**Sem acesso em um perfil:** perfil da pessoa, menos o ADMIN, sem nenhum grupo ativo dela. Conta o grupo individual. A consulta da seção 8.4 conta também grupos inativos, então não serve para isso.
+
+**RU7:** antes de desativar alguém com ADMIN, o serviço trava os logins de ADMIN (`SELECT ... FOR UPDATE`) e conta os outros ativos e verificados, lendo do banco depois da trava.
+
+**Fatia 2, entregue em 16/11:** perfis e acesso efetivo (D50–D52).
+
+| Endpoint | O que faz | Quem |
+|---|---|---|
+| `GET /usuarios/{id}/acessos` | Acesso efetivo por perfil, com a origem de cada item e o que o perfil abre direto no servidor | `USUARIO.ACESSOS.VER` |
+| `GET /usuarios/{id}/perfis/{perfil}/previa` | O que muda ao conceder (se a pessoa não tem) ou remover (se tem), com o bloqueio quando não pode | `USUARIO.PERFIS.GERENCIAR` |
+| `POST /usuarios/{id}/perfis/{perfil}` e `DELETE …` | Concede ou remove o perfil e devolve o detalhe atualizado | `USUARIO.PERFIS.GERENCIAR`, alcance (D46), RU1, U13, RU5 a RU7 |
+
+O detalhe (`GET /usuarios/{id}`) ganhou `secoes` (o que mais quem vê pode abrir) e `perfisDeFuncao` (uma linha por perfil, com o bloqueio de cada uma; vazia sem o controle). A aba Pessoas da tela de grupos marca quem continua no grupo "sem o perfil" (`MembroGrupoDto.semOPerfil`, RU4).
+
+A mudança de perfil vale na hora no servidor, que lê os perfis do banco a cada requisição. O menu da pessoa só muda no próximo login, porque o perfil vai no token.
+
+**Ações de login, entregues em 26/11 (D53–D55).**
+
+| Endpoint | O que faz | Quem |
+|---|---|---|
+| `GET /usuarios` | Cada linha ganhou `acoes` (o mesmo do detalhe, para o menu da linha), `emailPessoalMascarado` e `ultimoAcesso` | O mesmo de antes |
+| `PUT /usuarios/{id}/email-pessoal` | Cadastra ou corrige `dados_pessoais.email` e devolve o detalhe. Recusa o e-mail atual e o de outra pessoa; apaga o código do link pendente. O login não muda | `USUARIO.LOGIN.GERENCIAR`, alcance (D46), RU1 |
+
+`acoes` passou a ser `desativar`, `reativar`, `redefinirSenha` (falso no login desativado e sem e-mail pessoal) e `alterarEmailPessoal`, além do `bloqueio`. Na lista, o controle de quem vê é conferido uma vez por página.
+
+**Sessão do desativado (D54):** `DadosAutenticacao.podeEntrar()` (verificado, ativo e sem motivo) é conferido no `SecurityFilter`, no refresh e no login pelo Google. O login por senha já recusava pelo `isEnabled()`, que deixou de quebrar com `ativo` nulo.
+
+**Acessos individuais e administrador oculto, entregues em 01/12 (D59, D60).**
+
+| Endpoint | O que faz | Quem |
+|---|---|---|
+| `GET /usuarios/{id}/acessos-individuais?perfil=` | O mesmo de `GET /grupos-usuarios/individuais/{id}`, pela pessoa | `USUARIO.ACESSOS_INDIVIDUAIS.GERENCIAR` |
+| `PUT /usuarios/{id}/acessos-individuais?perfil=` | Substitui os acessos individuais do perfil (lista vazia apaga o grupo individual) | O mesmo, RU1 e alcance (D46). Recusa ADMIN e perfil que a pessoa não tem |
+
+Em todos os endpoints de `/usuarios`, quem não é ADMIN não enxerga quem tem ADMIN (D60): a lista o tira e os endpoints por id respondem 404.
+
+**Fatia seguinte:** grupos a partir da pessoa, o redirecionamento da página antiga da aba Pessoas e a página da pessoa sem login. Ficaram para depois, das ações propostas em 26/11: histórico do login (Envers, no molde do histórico de grupos), encerrar sessões sem desativar e o filtro "nunca entrou", que espera o registro de último acesso acumular.
 
 ## 9. Frontend
 
@@ -1220,6 +1293,21 @@ O perfil veio da main em 04/11, com os enums e a precedência (acima de SECRETAR
 
 **Menu.** Com as filas de aprovação, o menu passou da largura da tela: no ADMIN até 1440 px, no DIRETOR até 1366 px e no SECRETARIO em 1280 px. O sino e o avatar iam para fora, e não há como rolar até eles. Agora o menu quebra em mais uma linha quando falta espaço ([appBar.tsx](../frontend/src/components/appBar/appBar.tsx)). A barra fica com até 79 px, abaixo dos 80 px em que o conteúdo começa. Agrupar as telas de dinheiro num módulo encolheria o menu, mas muda o que a secretaria vê e diverge da main, então ficou para decidir depois.
 
+### 9.8 Tela de Usuários (`/usuarios`)
+
+- **Lista** ([page.tsx](../frontend/src/app/(private)/usuarios/page.tsx)): busca, filtros e paginação no servidor, no padrão das listas da tela de grupos. Cada linha mostra perfis, grupos (o inativo tracejado), o selo "Acesso individual", o alerta "Sem acesso em PERFIL" e a situação do login.
+- **Página da pessoa** (`/usuarios/[dadosPessoaisId]`): cabeçalho e a seção Login. Os botões vêm de `acoes`, calculado no servidor; quando não há o que fazer, aparece o motivo (o próprio login, fora do alcance, sem permissão). "Redefinir senha" é um botão só (D53); o diálogo diz qual link vai e para onde. O e-mail pessoal tem "Cadastrar" ou "Alterar" ([DialogoEmailPessoal.tsx](../frontend/src/app/(private)/usuarios/[dadosPessoaisId]/_components/DialogoEmailPessoal.tsx)), e o último acesso aparece entre os dados de login.
+- **Menu da linha e exportação (D53, D55):** os três pontinhos de cada linha abrem "Ver detalhes" e as ações de login, com o mesmo diálogo do detalhe ([acoesLogin.tsx](../frontend/src/app/(private)/usuarios/acoesLogin.tsx)). Sem e-mail pessoal, "Redefinir senha" aparece desabilitado com o motivo; com `bloqueio`, o menu mostra o motivo. "Exportar" baixa o CSV de todos os usuários do filtro, de 200 em 200 ([exportarUsuarios.ts](../frontend/src/app/(private)/usuarios/exportarUsuarios.ts)).
+- **Novo usuário (D57):** botão no topo da lista ([NovoUsuarioMenu.tsx](../frontend/src/app/(private)/usuarios/NovoUsuarioMenu.tsx)), filtrado por `podeTelaEmAlgumPerfil`, a mesma regra da guarda de rota. Os cadastros de aluno, professor e secretário voltam por `destinoDeVolta`.
+- **Sessão encerrada (D54):** o `axiosHttpClient` chama `logout("/login?sessao=desativada")` ao receber 401 `LOGIN_DESATIVADO`, e a tela de login mostra o aviso.
+- **Perfis** (quem tem `USUARIO.PERFIS.GERENCIAR`): uma linha por perfil, com Conceder ou Remover; o botão desabilitado explica o bloqueio. Cada ação abre um diálogo com a prévia do servidor antes de confirmar.
+- **Acesso efetivo** (quem tem `USUARIO.ACESSOS.VER`): uma aba por perfil, com os grupos (o inativo marcado), as telas por módulo e as ações, cada uma com os chips de origem, e o que o perfil abre direto no servidor.
+- **Menu:** a entrada `USUARIOS` perdeu o `livre` e declara ADMIN, DIRETOR e SECRETARIO. A secretaria só a vê se a escola liberar a tela num grupo dela (D45).
+- **Login:** o botão "Esqueci a senha" abre um diálogo com escola e e-mail. Depois do login, cada perfil vai para `rotaInicialDoPerfil`, a mesma do middleware; o `switch` antigo lia só o primeiro perfil. O painel em `/` manda para a rota inicial quem não tem painel ali (ADMIN, SECRETARIO, FINANCEIRO).
+- **Acessos individuais (D59):** aba na página da pessoa ([AbaAcessosIndividuais.tsx](../frontend/src/app/(private)/usuarios/[dadosPessoaisId]/_components/AbaAcessosIndividuais.tsx)), com o `EditorAcessos` da tela de grupos e um seletor de perfil quando há mais de um. Aparece quando o detalhe traz `acessosIndividuais`.
+- **Tela Escola (D58):** só no menu do ADMIN. A seção Logomarca ([SecaoLogomarca.tsx](../frontend/src/app/(private)/escola/SecaoLogomarca.tsx)) envia e remove na hora, fora do Salvar do formulário. A [MarcaDaEscola](../frontend/src/components/appBar/MarcaDaEscola.tsx) mostra a logomarca com o nome embaixo, ou só o nome; se o link falhar, cai para o nome.
+- **Página pública `/nova-senha`:** lê o token, mostra se é primeiro acesso ou redefinição e salva a senha (mínimo de 8 caracteres).
+
 ## 10. Telas e controles novos (convenção)
 
 1. **Página nova.** Continua entrando no `RoutesEnum` e no `routesConfig`, como hoje. Se não for livre, a mesma PR traz uma migration com a tela, o teto e a concessão aos grupos padrão:
@@ -1244,7 +1332,7 @@ O perfil veio da main em 04/11, com os enums e a precedência (acima de SECRETAR
    WHERE g.padrao = TRUE;
    ```
 
-   O ADMIN não tem grupo: recebe a tela nova se o teto tiver uma linha para o perfil ADMIN. Entre os grupos, só os padrão recebem a tela nova. Os grupos personalizados foram restringidos de propósito, e quem os mantém decide se libera ou não. Sem essa regra, cada escola teria que liberar à mão toda funcionalidade nova.
+   O ADMIN não tem grupo: recebe a tela nova se o teto tiver uma linha para o perfil ADMIN. Entre os grupos, só os padrão recebem a tela nova, a não ser que a decisão da tela diga outra coisa (a de Usuários fica fora do padrão da secretaria, D45). Os grupos personalizados foram restringidos de propósito, e quem os mantém decide se libera ou não. Sem essa regra, cada escola teria que liberar à mão toda funcionalidade nova.
 2. **Controle novo.** Segue o mesmo padrão em `controles`, `controles_perfis` e `grupos_usuarios_controles`, e ganha a constante em `CodigosPermissao` (Java) e em `CONTROLES` (TS).
 3. **Módulo novo.** Entra no `RoutesModuleEnum` (ou no `RoutesSectionEnum`, se for setor) e no `MODULE_CONFIG` (ou `SECTION_CONFIG`). A mesma PR traz uma migration com a linha em `modulos` e o `modulo_id` das telas que mudam de lugar.
 4. **Perfil novo.** Além dos enums, a mesma PR traz uma migration com o teto e o grupo padrão (a V121 só cria grupo para os perfis que já existem nela), a entrada no `PERFIS_COM_GRUPO` e o caso em `rotaInicialDoPerfil`, se a rota inicial não for `/`.
@@ -1290,4 +1378,4 @@ O seed reproduz o comportamento de hoje, inclusive nestes pontos. Cada um é uma
 - Cadastro de diretor com login. É pré-requisito da seção 9.6 e merece uma spec própria.
 - Acesso individual que retira o que um grupo dá (D20) ou que vence numa data (D21).
 - Fazer as telas pessoais funcionarem para quem não é o dono do dado (D22): Minhas turmas, Contracheque e Diário dependem de a pessoa ser professor; Minhas aulas, de ser aluno; e as telas do responsável, de ter filhos vinculados.
-- Tela de usuários (`/usuarios` está no menu do ADMIN, mas não tem página).
+- Na tela de Usuários: criar login para quem foi cadastrado sem login (U11), conceder COORDENADOR e RECURSOS_HUMANOS (U15, até existirem no frontend), forçar logout na troca de perfil e corrigir o código que usa o "primeiro perfil" da pessoa (conversa e view do aluno).

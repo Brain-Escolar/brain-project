@@ -118,6 +118,14 @@ public class TratadorDeErros {
                 .body(ApiError.of("TOKEN_INVALIDO_OU_EXPIRADO", ex.getMessage(), request.getRequestURI()));
     }
 
+    @ExceptionHandler(ErrosSistema.LoginDesativadoException.class)
+    public ResponseEntity<ApiError> handleLoginDesativado(ErrosSistema.LoginDesativadoException ex, HttpServletRequest request) {
+        log.warn("Login desativado em {}", request.getRequestURI());
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiError.of(ErrosSistema.LoginDesativadoException.CODIGO, ex.getMessage(), request.getRequestURI()));
+    }
+
     @ExceptionHandler(ErrosSistema.ErroInternoException.class)
     public ResponseEntity<ApiError> handleErroInterno(ErrosSistema.ErroInternoException ex, HttpServletRequest request) {
         log.error("Erro interno em {}: {}", request.getRequestURI(), ex.getMessage(), ex);

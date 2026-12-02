@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   AppBar as MuiAppBar,
@@ -27,7 +26,9 @@ import { useTheme } from "@mui/material/styles";
 import { UserMenu } from "@/components/appBar/userMenu";
 import { DynamicModuleMenu } from "@/components/appBar/dynamicModuleMenu/DynamicModuleMenu";
 import { MobileNavDrawer } from "@/components/appBar/mobileNavDrawer/MobileNavDrawer";
-import { getMenuModules, getRoutesWithoutModule } from "@/constants/routesConfig";
+import { getMenuOrdenado } from "@/constants/routesConfig";
+import { useEscolaAtual } from "@/hooks/useEscolaAtual";
+import { MarcaDaEscola } from "@/components/appBar/MarcaDaEscola";
 
 export default function AppBar() {
   const pathname = usePathname();
@@ -40,17 +41,14 @@ export default function AppBar() {
   // Identidade, não permissão: o seletor de aluno é de quem navega como responsável.
   const atuarPorAlunoVinculado = perfilAtivo === UserRoleEnum.RESPONSAVEL;
   const unreadConversas = useUnreadConversas();
+  const { data: escola } = useEscolaAtual();
 
   // O menu segue o perfil ATIVO, nao a uniao dos perfis: quem acumula troca no
   // SeletorPerfil e ve um mundo por vez. E so mostra as telas liberadas nos
   // grupos da pessoa (podeVerRota).
-  const directRoutes = React.useMemo(
-    () => (perfilAtivo ? getRoutesWithoutModule(perfilAtivo, podeVerRota) : []),
-    [perfilAtivo, podeVerRota],
-  );
-
-  const moduleMenus = React.useMemo(
-    () => (perfilAtivo ? getMenuModules(perfilAtivo, podeVerRota) : []),
+  // Início primeiro, depois o trabalho do perfil, a comunicação e a administração.
+  const itensDoMenu = React.useMemo(
+    () => (perfilAtivo ? getMenuOrdenado(perfilAtivo, podeVerRota) : []),
     [perfilAtivo, podeVerRota],
   );
 
@@ -64,13 +62,9 @@ export default function AppBar() {
   const appBarBorder = theme.palette.divider;
   const appBarText = theme.palette.text.primary;
   const appBarTextMuted = theme.palette.text.secondary;
-  const accent = theme.palette.primary.main; // Azul Brilhante #1E4BC8
+  const accent = theme.palette.primary.main; // cor da escola (azul Brain por padrão)
   const menuBg = theme.palette.background.paper;
   const menuHoverBg = theme.palette.action.hover;
-  const logoSrc =
-    theme.palette.mode === "dark"
-      ? "/brand/logo/brain-wordmark-branco.svg"
-      : "/brand/logo/brain-wordmark-azul.svg";
 
   return (
     <MuiAppBar
@@ -95,25 +89,18 @@ export default function AppBar() {
             <MenuRounded />
           </IconButton>
 
+          {/* Logo com o nome da escola embaixo, em todas as telas. */}
           <Link
             href="/"
-            aria-label="Brain"
+            aria-label={escola?.nome ? `${escola.nome}: ir para o início` : "Ir para o início"}
             style={{
               display: "inline-flex",
               alignItems: "center",
               textDecoration: "none",
-              flexShrink: 0,
+              minWidth: 0,
             }}
           >
-            <Image
-              src={logoSrc}
-              alt="Brain"
-              width={81}
-              height={28}
-              priority
-              unoptimized
-              style={{ height: 28, width: "auto" }}
-            />
+            <MarcaDaEscola nome={escola?.nome} logoUrl={escola?.logoUrl} />
           </Link>
 
           <Box
@@ -131,8 +118,26 @@ export default function AppBar() {
               ml: 3,
             }}
           >
-            {/* Rotas diretas (sem módulo) */}
-            {directRoutes.map((route) => {
+            {itensDoMenu.map((item) => {
+              if (item.tipo === "modulo") {
+                const mod = item.modulo;
+                return (
+                  <DynamicModuleMenu
+                    key={mod.id}
+                    role={perfilAtivo}
+                    moduleId={mod.id}
+                    moduleText={mod.text}
+                    moduleIcon={mod.icon}
+                    menuBg={menuBg}
+                    menuHoverBg={menuHoverBg}
+                    textColor={appBarText}
+                    mutedTextColor={appBarTextMuted}
+                    borderColor={appBarBorder}
+                    accentColor={accent}
+                  />
+                );
+              }
+              const route = item.rota;
               const isActive = pathname === route.router;
               const badgeCount = route.showBadge ? unreadConversas : 0;
               return (
@@ -165,23 +170,6 @@ export default function AppBar() {
                 </Link>
               );
             })}
-
-            {/* Menus de módulos (dropdown) */}
-            {moduleMenus.map((mod) => (
-              <DynamicModuleMenu
-                key={mod.id}
-                role={perfilAtivo}
-                moduleId={mod.id}
-                moduleText={mod.text}
-                moduleIcon={mod.icon}
-                menuBg={menuBg}
-                menuHoverBg={menuHoverBg}
-                textColor={appBarText}
-                mutedTextColor={appBarTextMuted}
-                borderColor={appBarBorder}
-                accentColor={accent}
-              />
-            ))}
           </Box>
 
           <Box sx={{ flexGrow: 1 }} />
@@ -221,10 +209,10 @@ export default function AppBar() {
         open={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
         role={perfilAtivo}
-        directRoutes={directRoutes}
-        moduleMenus={moduleMenus}
+        itens={itensDoMenu}
         unreadConversas={unreadConversas}
-        logoSrc={logoSrc}
+        nomeEscola={escola?.nome}
+        logoEscola={escola?.logoUrl}
       />
     </MuiAppBar>
   );

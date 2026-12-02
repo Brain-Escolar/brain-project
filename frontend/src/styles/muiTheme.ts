@@ -1,26 +1,30 @@
 "use client";
 
 import { createTheme } from "@mui/material/styles";
+import { PaletaEscola, resolverCor } from "./coresEscola";
 
 /**
  * Tema do Material UI alinhado ao Design System Brain.
- * Garante que componentes do MUI (botões, inputs, etc.) usem o azul da marca
- * e a tipografia Hanken Grotesk, respeitando os modos claro e escuro.
+ * Garante que componentes do MUI (botões, inputs, etc.) usem a cor da escola
+ * (o azul da marca, por padrão) e a tipografia Hanken Grotesk, respeitando os
+ * modos claro e escuro.
  */
-export function buildMuiTheme(mode: "light" | "dark") {
+export function buildMuiTheme(mode: "light" | "dark", paleta: PaletaEscola = resolverCor(null).paleta) {
   const isLight = mode === "light";
+  // No azul padrão, estes são os mesmos valores fixos de antes.
+  const { claro, escuro } = paleta;
 
   return createTheme({
     palette: {
       mode,
       primary: {
-        main: isLight ? "#1E4BC8" : "#6A8CEB",
-        dark: "#1A40AB",
-        light: "#6A8CEB",
+        main: isLight ? claro.primary : escuro.primary,
+        dark: claro.primaryHover,
+        light: claro.secondary,
         contrastText: "#FFFFFF",
       },
       secondary: {
-        main: isLight ? "#6A8CEB" : "#93AEF2",
+        main: isLight ? claro.secondary : escuro.primaryHover,
         contrastText: "#FFFFFF",
       },
       error: {

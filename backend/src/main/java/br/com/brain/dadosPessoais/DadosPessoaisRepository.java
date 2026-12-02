@@ -15,6 +15,8 @@ public interface DadosPessoaisRepository extends JpaRepository<DadosPessoais, Lo
 
     Optional<DadosPessoais> findByEmailIgnoreCase(String email);
 
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
     /**
      * Quem tem determinado perfil. Base da distribuicao de alertas — antes
      * disso nao havia como perguntar "quem e da Orientacao?".

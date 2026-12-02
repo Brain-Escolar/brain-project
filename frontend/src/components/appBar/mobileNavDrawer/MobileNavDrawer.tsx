@@ -2,13 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { MarcaDaEscola } from "@/components/appBar/MarcaDaEscola";
 import { usePathname } from "next/navigation";
 import {
   Badge,
   Box,
   Collapse,
-  Divider,
   Drawer,
   IconButton,
   List,
@@ -22,17 +21,18 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { getRoutesByModule, getSectionsByModule } from "@/constants/routesConfig";
 import { usePermissoes } from "@/hooks/usePermissoes";
-import type { RouteConfig, MenuModule } from "@/constants/routesConfig";
+import type { ItemDoMenu, RouteConfig, MenuModule } from "@/constants/routesConfig";
 import type { UserRoleEnum } from "@/enums";
 
 export interface MobileNavDrawerProps {
   open: boolean;
   onClose: () => void;
   role: UserRoleEnum;
-  directRoutes: RouteConfig[];
-  moduleMenus: MenuModule[];
+  /** Links e módulos já na ordem do menu (getMenuOrdenado). */
+  itens: ItemDoMenu[];
   unreadConversas: number;
-  logoSrc: string;
+  nomeEscola?: string;
+  logoEscola?: string | null;
 }
 
 function ModuleSection({
@@ -137,10 +137,10 @@ export function MobileNavDrawer({
   open,
   onClose,
   role,
-  directRoutes,
-  moduleMenus,
+  itens,
   unreadConversas,
-  logoSrc,
+  nomeEscola,
+  logoEscola,
 }: MobileNavDrawerProps) {
   const pathname = usePathname();
 
@@ -162,21 +162,26 @@ export function MobileNavDrawer({
           borderBottomColor: "divider",
         }}
       >
-        <Image
-          src={logoSrc}
-          alt="Brain"
-          width={81}
-          height={28}
-          unoptimized
-          style={{ height: 28, width: "auto" }}
-        />
+        <MarcaDaEscola nome={nomeEscola} logoUrl={logoEscola} />
         <IconButton onClick={onClose} aria-label="Fechar menu" size="small">
           <CloseRounded />
         </IconButton>
       </Box>
 
       <List disablePadding sx={{ py: 1 }}>
-        {directRoutes.map((route) => {
+        {itens.map((item) => {
+          if (item.tipo === "modulo") {
+            return (
+              <ModuleSection
+                key={item.modulo.id}
+                mod={item.modulo}
+                role={role}
+                pathname={pathname}
+                onNavigate={onClose}
+              />
+            );
+          }
+          const route = item.rota;
           const isActive = pathname === route.router;
           const badgeCount = route.showBadge ? unreadConversas : 0;
           return (
@@ -203,18 +208,6 @@ export function MobileNavDrawer({
             </ListItemButton>
           );
         })}
-
-        {moduleMenus.length > 0 && directRoutes.length > 0 && <Divider sx={{ my: 1 }} />}
-
-        {moduleMenus.map((mod) => (
-          <ModuleSection
-            key={mod.id}
-            mod={mod}
-            role={role}
-            pathname={pathname}
-            onNavigate={onClose}
-          />
-        ))}
       </List>
     </Drawer>
   );
