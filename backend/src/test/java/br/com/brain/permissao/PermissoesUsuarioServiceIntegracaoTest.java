@@ -197,10 +197,11 @@ class PermissoesUsuarioServiceIntegracaoTest {
 
         assertThat(permissoes.gerenciaPermissoes()).isTrue();
         // A área própria da main (D35): sem a herança das telas do ADMIN.
-        assertThat(permissoes.perfis().get(PerfilNome.DIRETOR).telas()).hasSize(47)
-                .contains("USUARIOS", "GESTAO_PROFESSORES", "GESTAO_ANO_LETIVO", "ESCOLA", "RELATORIO_ACOMPANHAMENTO_TURMA",
+        // A tela Escola é só do ADMIN (D58).
+        assertThat(permissoes.perfis().get(PerfilNome.DIRETOR).telas()).hasSize(46)
+                .contains("USUARIOS", "GESTAO_PROFESSORES", "GESTAO_ANO_LETIVO", "RELATORIO_ACOMPANHAMENTO_TURMA",
                         "CALENDARIO", "SECRETARIO_LISTA", "ALUNO_LISTA")
-                .doesNotContain("AVALIACOES", "DIARIO", "RELATORIOS");
+                .doesNotContain("AVALIACOES", "DIARIO", "RELATORIOS", "ESCOLA");
         assertThat(permissoes.perfis().get(PerfilNome.DIRETOR).controles())
                 .contains("EVENTO.GERENCIAR", "FICHA_MEDICA.VER", "ALUNO.EDITAR", "COMUNICADO.GERENCIAR_TODOS",
                         "USUARIO.LOGIN.GERENCIAR", "USUARIO.PERFIS.GERENCIAR")

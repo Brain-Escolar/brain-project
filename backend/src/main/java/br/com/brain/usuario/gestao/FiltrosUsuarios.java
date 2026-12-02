@@ -31,10 +31,15 @@ final class FiltrosUsuarios {
     private FiltrosUsuarios() {
     }
 
-    static Specification<DadosAutenticacao> de(FiltroUsuariosDto filtro) {
+    /** ocultarAdministradores: quem vê não é ADMIN, e quem tem o perfil ADMIN sai da lista (D60). */
+    static Specification<DadosAutenticacao> de(FiltroUsuariosDto filtro, boolean ocultarAdministradores) {
         return (login, query, cb) -> {
             Join<DadosAutenticacao, DadosPessoais> pessoa = login.join("dadosPessoais");
             var condicoes = new ArrayList<Predicate>();
+
+            if (ocultarAdministradores) {
+                condicoes.add(cb.not(cb.exists(comPerfil(query, cb, pessoa, PerfilNome.ADMIN))));
+            }
 
             if (filtro.busca() != null && !filtro.busca().isBlank()) {
                 var padrao = "%" + filtro.busca().trim().toLowerCase(Locale.ROOT) + "%";

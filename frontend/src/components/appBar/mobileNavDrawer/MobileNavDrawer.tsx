@@ -32,6 +32,7 @@ export interface MobileNavDrawerProps {
   itens: ItemDoMenu[];
   unreadConversas: number;
   nomeEscola?: string;
+  logoEscola?: string | null;
 }
 
 function ModuleSection({
@@ -139,6 +140,7 @@ export function MobileNavDrawer({
   itens,
   unreadConversas,
   nomeEscola,
+  logoEscola,
 }: MobileNavDrawerProps) {
   const pathname = usePathname();
 
@@ -160,7 +162,7 @@ export function MobileNavDrawer({
           borderBottomColor: "divider",
         }}
       >
-        <MarcaDaEscola nome={nomeEscola} />
+        <MarcaDaEscola nome={nomeEscola} logoUrl={logoEscola} />
         <IconButton onClick={onClose} aria-label="Fechar menu" size="small">
           <CloseRounded />
         </IconButton>

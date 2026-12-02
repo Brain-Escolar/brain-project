@@ -14,13 +14,25 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import br.com.brain.infra.aws.S3Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +54,9 @@ class EscolaControllerTest {
     private JdbcTemplate jdbc;
 
     private MockMvc mvc;
+
+    @MockitoBean
+    private S3Service s3Service;
 
     @BeforeEach
     void configurar() {
@@ -80,9 +95,9 @@ class EscolaControllerTest {
     }
 
     @Test
-    @DisplayName("ADMIN e DIRETOR alteram; os outros perfis e quem não está logado, não")
-    void alteracaoDaDirecao() throws Exception {
-        naEscola(put("/escola/atual").with(user("diretor").roles("DIRETOR"))
+    @DisplayName("só o ADMIN altera (D58); o diretor, os outros perfis e quem não está logado, não")
+    void alteracaoDoAdmin() throws Exception {
+        naEscola(put("/escola/atual").with(user("admin").roles("ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo("  Colégio Novo  ", "#f5c518")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Colégio Novo"))
@@ -91,6 +106,10 @@ class EscolaControllerTest {
         naEscola(put("/escola/atual").with(user("admin").roles("ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo("Colégio Teste", "#7E22CE")))
                 .andExpect(status().isOk());
+
+        naEscola(put("/escola/atual").with(user("diretor").roles("DIRETOR"))
+                .contentType(MediaType.APPLICATION_JSON).content(corpo("Outro", "#9F1239")))
+                .andExpect(status().isForbidden());
 
         naEscola(put("/escola/atual").with(user("secretaria").roles("SECRETARIO"))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo("Outro", "#9F1239")))
@@ -109,7 +128,7 @@ class EscolaControllerTest {
     @Test
     @DisplayName("nome em branco, nome longo e cor fora do formato #RRGGBB são recusados")
     void validacao() throws Exception {
-        var diretor = user("diretor").roles("DIRETOR");
+        var diretor = user("admin").roles("ADMIN");
         naEscola(put("/escola/atual").with(diretor)
                 .contentType(MediaType.APPLICATION_JSON).content(corpo("   ", "#1E4BC8")))
                 .andExpect(status().isBadRequest());
@@ -141,5 +160,78 @@ class EscolaControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.codigo == 'escola-teste')].cor").value("#0F766E"))
                 .andExpect(jsonPath("$[?(@.codigo == 'escola-antiga')].cor").value("#1E4BC8"));
+    }
+
+    // ------------------------------------------------------------ logomarca (D58)
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+
+    private static MockMultipartFile arquivo(String nome, String tipo, byte[] conteudo) {
+        return new MockMultipartFile("arquivo", nome, tipo, conteudo);
+    }
+
+    private static org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder enviarLogo(
+            MockMultipartFile arquivo) {
+        var requisicao = multipart("/escola/atual/logo").file(arquivo);
+        requisicao.with(r -> {
+            r.setMethod("PUT");
+            return r;
+        });
+        return requisicao;
+    }
+
+    @Test
+    @DisplayName("o ADMIN envia a logomarca: vai para o S3 e todo logado recebe o link; trocar apaga a antiga")
+    void enviaLogo() throws Exception {
+        when(s3Service.upload(anyString(), any(byte[].class), anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(s3Service.generatePresignedDownloadUrl(anyString(), any())).thenReturn("https://s3.test/logo.png");
+
+        naEscola(get("/escola/atual").with(user("professor").roles("PROFESSOR")))
+                .andExpect(jsonPath("$.logoUrl").doesNotExist());
+
+        naEscola(enviarLogo(arquivo("logo.png", "image/png", PNG)).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logoUrl").value("https://s3.test/logo.png"));
+        var primeira = jdbc.queryForObject("SELECT logo_chave FROM public.escolas WHERE schema_name = ?",
+                String.class, SCHEMA);
+        assertThat(primeira).startsWith("escolas/" + SCHEMA + "/logo/").endsWith(".png");
+        verify(s3Service).upload(eq(primeira), any(byte[].class), eq("image/png"));
+
+        naEscola(get("/escola/atual").with(user("aluno").roles("ESTUDANTE")))
+                .andExpect(jsonPath("$.logoUrl").value("https://s3.test/logo.png"));
+
+        // O nome do arquivo e o tipo que o navegador diz não contam: vale o conteúdo.
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 0};
+        naEscola(enviarLogo(arquivo("logo.png", "image/png", jpeg)).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk());
+        verify(s3Service).upload(startsWith("escolas/" + SCHEMA + "/logo/"), any(byte[].class), eq("image/jpeg"));
+        verify(s3Service).delete(primeira);
+
+        naEscola(delete("/escola/atual/logo").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logoUrl").doesNotExist());
+        assertThat(jdbc.queryForObject("SELECT logo_chave FROM public.escolas WHERE schema_name = ?",
+                String.class, SCHEMA)).isNull();
+    }
+
+    @Test
+    @DisplayName("só o ADMIN troca a logomarca, e só imagem PNG, JPG ou WebP de até 2 MB")
+    void logoRecusada() throws Exception {
+        naEscola(enviarLogo(arquivo("logo.png", "image/png", PNG)).with(user("diretor").roles("DIRETOR")))
+                .andExpect(status().isForbidden());
+        naEscola(delete("/escola/atual/logo").with(user("diretor").roles("DIRETOR")))
+                .andExpect(status().isForbidden());
+        naEscola(enviarLogo(arquivo("logo.png", "image/png", PNG)).with(user("secretaria").roles("SECRETARIO")))
+                .andExpect(status().isForbidden());
+
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>".getBytes();
+        naEscola(enviarLogo(arquivo("logo.svg", "image/svg+xml", svg)).with(user("admin").roles("ADMIN")))
+                .andExpect(status().is4xxClientError());
+        var grande = new byte[(int) (2 * 1024 * 1024) + 1];
+        System.arraycopy(PNG, 0, grande, 0, PNG.length);
+        naEscola(enviarLogo(arquivo("logo.png", "image/png", grande)).with(user("admin").roles("ADMIN")))
+                .andExpect(status().is4xxClientError());
+
+        verify(s3Service, never()).upload(anyString(), any(byte[].class), anyString());
     }
 }

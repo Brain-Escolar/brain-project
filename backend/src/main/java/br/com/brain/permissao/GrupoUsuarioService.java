@@ -387,7 +387,7 @@ public class GrupoUsuarioService {
 
     /**
      * U14: a tela de Usuários e os controles de gestão só vêm de um perfil que
-     * os tem no teto, mesmo no acesso individual. Sem isso, um grupo de uma
+     * os tem no teto, mesmo no acesso individual. A tela Escola também (D58). Sem isso, um grupo de uma
      * pessoa só faria um gestor fora das regras.
      */
     private void validarGestaoNoTeto(PerfilNome perfil, AcessosGrupoUsuarioDto dados) {
@@ -400,8 +400,9 @@ public class GrupoUsuarioService {
                 .sorted()
                 .toList();
         if (!foraDoTeto.isEmpty()) {
-            throw ErrosSistema.OperacaoInvalidaException.com("A gestão de usuários não pode ser dada pelo acesso "
-                    + "individual fora do que o perfil " + perfil + " permite: " + String.join(", ", foraDoTeto) + ".");
+            throw ErrosSistema.OperacaoInvalidaException.com("A gestão de usuários e a tela Escola não podem ser "
+                    + "dadas pelo acesso individual fora do que o perfil " + perfil + " permite: "
+                    + String.join(", ", foraDoTeto) + ".");
         }
     }
 

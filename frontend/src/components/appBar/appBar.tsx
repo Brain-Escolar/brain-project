@@ -92,7 +92,7 @@ export default function AppBar() {
           {/* Logo com o nome da escola embaixo, em todas as telas. */}
           <Link
             href="/"
-            aria-label={escola?.nome ? `Brain, ${escola.nome}: ir para o início` : "Brain: ir para o início"}
+            aria-label={escola?.nome ? `${escola.nome}: ir para o início` : "Ir para o início"}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -100,7 +100,7 @@ export default function AppBar() {
               minWidth: 0,
             }}
           >
-            <MarcaDaEscola nome={escola?.nome} />
+            <MarcaDaEscola nome={escola?.nome} logoUrl={escola?.logoUrl} />
           </Link>
 
           <Box
@@ -212,6 +212,7 @@ export default function AppBar() {
         itens={itensDoMenu}
         unreadConversas={unreadConversas}
         nomeEscola={escola?.nome}
+        logoEscola={escola?.logoUrl}
       />
     </MuiAppBar>
   );

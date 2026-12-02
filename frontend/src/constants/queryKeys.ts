@@ -100,6 +100,8 @@ export const QUERY_KEYS = {
       [...QUERY_KEYS.usuarios.all, "acessos", dadosPessoaisId] as const,
     previaPerfil: (dadosPessoaisId: number, perfil: string) =>
       [...QUERY_KEYS.usuarios.all, "previaPerfil", dadosPessoaisId, perfil] as const,
+    individuais: (dadosPessoaisId: number, perfil: string) =>
+      [...QUERY_KEYS.usuarios.all, "individuais", dadosPessoaisId, perfil] as const,
   },
   gruposDisciplina: {
     all: ["gruposDisciplina"] as const,

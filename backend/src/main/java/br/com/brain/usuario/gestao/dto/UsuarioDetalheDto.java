@@ -14,7 +14,8 @@ import java.util.List;
  * e a tela só precisa mostrar que ele existe e reconhecível.
  *
  * secoes diz o que mais quem vê pode abrir. perfisDeFuncao vem vazio para
- * quem não tem USUARIO.PERFIS.GERENCIAR.
+ * quem não tem USUARIO.PERFIS.GERENCIAR. acessosIndividuais vem nulo para
+ * quem não tem USUARIO.ACESSOS_INDIVIDUAIS.GERENCIAR.
  */
 public record UsuarioDetalheDto(
         Long dadosPessoaisId,
@@ -29,5 +30,6 @@ public record UsuarioDetalheDto(
         List<OrigemCadastroDto> origens,
         AcoesLoginDto acoes,
         SecoesDto secoes,
-        List<PerfilDeFuncaoDto> perfisDeFuncao) {
+        List<PerfilDeFuncaoDto> perfisDeFuncao,
+        AcessosIndividuaisSecaoDto acessosIndividuais) {
 }

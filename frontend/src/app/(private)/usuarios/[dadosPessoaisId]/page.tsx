@@ -20,19 +20,26 @@ import { OrigemCadastroResponse, UsuarioDetalheResponse } from "@/services/domai
 import { iniciais } from "@/utils/utils";
 import { nomeDoPerfil } from "../../grupos-usuarios/perfisDeGrupo";
 import { AcaoLogin, DialogoAcaoLogin } from "../acoesLogin";
-import { BadgeSituacao, NOME_MOTIVO, NOME_SITUACAO, ultimoAcessoPorExtenso } from "../situacaoLogin";
+import {
+  BadgeSituacao,
+  NOME_MOTIVO,
+  NOME_SITUACAO,
+  ultimoAcessoPorExtenso,
+} from "../situacaoLogin";
 import AbaAcessoEfetivo from "./_components/AbaAcessoEfetivo";
+import AbaAcessosIndividuais from "./_components/AbaAcessosIndividuais";
 import DialogoEmailPessoal from "./_components/DialogoEmailPessoal";
 import SecaoPerfis from "./_components/SecaoPerfis";
 import * as S from "./styles";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
-type TabKey = "geral" | "acessoEfetivo";
+type TabKey = "geral" | "acessoEfetivo" | "acessosIndividuais";
 
 const LABEL_ABA: Record<TabKey, string> = {
   geral: "Visão geral",
   acessoEfetivo: "Acesso efetivo",
+  acessosIndividuais: "Acessos individuais",
 };
 
 const ORIGEM: Record<
@@ -244,7 +251,11 @@ export default function UsuarioDetalhePage() {
     );
   }
 
-  const abas: TabKey[] = ["geral", ...(usuario?.secoes.acessoEfetivo ? ["acessoEfetivo" as const] : [])];
+  const abas: TabKey[] = [
+    "geral",
+    ...(usuario?.secoes.acessoEfetivo ? ["acessoEfetivo" as const] : []),
+    ...(usuario?.acessosIndividuais ? ["acessosIndividuais" as const] : []),
+  ];
   const mostraPerfis = !!usuario?.secoes.perfis && usuario.perfisDeFuncao.length > 0;
 
   return (
@@ -321,6 +332,15 @@ export default function UsuarioDetalhePage() {
             {usuario.secoes.acessoEfetivo && (
               <TabPanel value={activeTab} aba="acessoEfetivo">
                 <AbaAcessoEfetivo dadosPessoaisId={usuario.dadosPessoaisId} />
+              </TabPanel>
+            )}
+
+            {usuario.acessosIndividuais && (
+              <TabPanel value={activeTab} aba="acessosIndividuais">
+                <AbaAcessosIndividuais
+                  dadosPessoaisId={usuario.dadosPessoaisId}
+                  secao={usuario.acessosIndividuais}
+                />
               </TabPanel>
             )}
           </Box>

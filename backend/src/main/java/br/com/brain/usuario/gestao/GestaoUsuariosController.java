@@ -3,6 +3,8 @@ package br.com.brain.usuario.gestao;
 import br.com.brain.autenticacao.DadosAutenticacao;
 import br.com.brain.autenticacao.SituacaoLogin;
 import br.com.brain.enums.PerfilNome;
+import br.com.brain.permissao.dto.AcessosGrupoUsuarioDto;
+import br.com.brain.permissao.dto.AcessosIndividuaisDto;
 import br.com.brain.usuario.gestao.dto.AcessoEfetivoDto;
 import br.com.brain.usuario.gestao.dto.AlteracaoEmailPessoalDto;
 import br.com.brain.usuario.gestao.dto.FiltroUsuariosDto;
@@ -101,6 +103,20 @@ public class GestaoUsuariosController {
     public ResponseEntity<AcessoEfetivoDto> acessoEfetivo(@PathVariable Long dadosPessoaisId,
             @AuthenticationPrincipal DadosAutenticacao usuario) {
         return ResponseEntity.ok(service.acessoEfetivo(dadosPessoaisId, usuario));
+    }
+
+    /** Aba Acessos individuais (D59), um perfil por vez. */
+    @GetMapping("/{dadosPessoaisId}/acessos-individuais")
+    public ResponseEntity<AcessosIndividuaisDto> acessosIndividuais(@PathVariable Long dadosPessoaisId,
+            @RequestParam PerfilNome perfil, @AuthenticationPrincipal DadosAutenticacao usuario) {
+        return ResponseEntity.ok(service.acessosIndividuais(dadosPessoaisId, perfil, usuario));
+    }
+
+    @PutMapping("/{dadosPessoaisId}/acessos-individuais")
+    public ResponseEntity<AcessosIndividuaisDto> salvarAcessosIndividuais(@PathVariable Long dadosPessoaisId,
+            @RequestParam PerfilNome perfil, @RequestBody @Valid AcessosGrupoUsuarioDto dados,
+            @AuthenticationPrincipal DadosAutenticacao usuario) {
+        return ResponseEntity.ok(service.salvarAcessosIndividuais(dadosPessoaisId, perfil, dados, usuario));
     }
 
     @GetMapping("/{dadosPessoaisId}/perfis/{perfil}/previa")

@@ -71,7 +71,28 @@ public class CatalogoPermissaoService {
      */
     @Transactional(readOnly = true)
     public CatalogoPermissaoDto catalogoIndividual(PerfilNome perfil) {
-        return montar(perfil, todos(), teto(perfil));
+        var teto = teto(perfil);
+        return montar(perfil, semRestritosForaDoTeto(todos(), teto), teto);
+    }
+
+    /**
+     * Gestão de usuários e a tela Escola só vêm do teto (U14, D58): fora dele,
+     * nem aparecem para o acesso individual, que não os aceitaria ao salvar.
+     */
+    private static Teto semRestritosForaDoTeto(Teto itens, Teto teto) {
+        Map<String, Tela> telas = new LinkedHashMap<>();
+        itens.telas().forEach((codigo, tela) -> {
+            if (!ControlesDeGestao.contem(codigo) || teto.telas().containsKey(codigo)) {
+                telas.put(codigo, tela);
+            }
+        });
+        Map<String, Controle> controles = new LinkedHashMap<>();
+        itens.controles().forEach((codigo, controle) -> {
+            if (!ControlesDeGestao.contem(codigo) || teto.controles().containsKey(codigo)) {
+                controles.put(codigo, controle);
+            }
+        });
+        return new Teto(telas, controles);
     }
 
     private CatalogoPermissaoDto montar(PerfilNome perfil, Teto itens, Teto tetoDoPerfil) {

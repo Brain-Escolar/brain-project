@@ -216,12 +216,12 @@ public class SecurityConfigurations {
                                     .hasAnyRole("DIRETOR", "ADMIN");
 
                             // Escola de quem esta logado - acima do permitAll. Todo
-                            // mundo logado le (o nome e a cor valem para o sistema
-                            // inteiro); alterar e da tela Escola: Direcao pelo
-                            // perfil, ou quem tem a tela por grupo.
+                            // mundo logado le (o nome, a cor e a logomarca valem
+                            // para o sistema inteiro); alterar e da tela Escola,
+                            // que e so do ADMIN (D58): nenhum grupo nem acesso
+                            // individual a da a outro perfil.
                             req.requestMatchers(HttpMethod.GET, "/escola/atual").authenticated();
-                            req.requestMatchers("/escola/atual")
-                                    .access(perfilOuTela.regra(List.of("DIRETOR", "ADMIN"), "ESCOLA"));
+                            req.requestMatchers("/escola/atual", "/escola/atual/**").hasRole("ADMIN");
 
                             // Remover depois
                             req.requestMatchers("/**").permitAll();

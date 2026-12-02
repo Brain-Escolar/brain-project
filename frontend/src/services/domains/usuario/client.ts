@@ -8,6 +8,10 @@ import {
 } from "./request";
 import { PerfilNomeEnum } from "@/enums/PerfilNomeEnum";
 import {
+  AcessosGrupoUsuarioRequest,
+  AcessosIndividuaisResponse,
+} from "@/services/domains/grupo-usuario";
+import {
   AcessoEfetivoResponse,
   GrupoFiltroResponse,
   InformacaoLinkSenhaResponse,
@@ -60,6 +64,26 @@ export class UsuarioAPI {
 
   acessoEfetivo(dadosPessoaisId: number): Promise<AcessoEfetivoResponse> {
     return httpClient.get(`${GESTAO}/${dadosPessoaisId}/acessos`);
+  }
+
+  /** Aba Acessos individuais (D59): o mesmo formato da página aberta pela tela de grupos. */
+  acessosIndividuais(
+    dadosPessoaisId: number,
+    perfil: PerfilNomeEnum,
+  ): Promise<AcessosIndividuaisResponse> {
+    return httpClient.get(`${GESTAO}/${dadosPessoaisId}/acessos-individuais`, {
+      params: { perfil },
+    });
+  }
+
+  salvarAcessosIndividuais(
+    dadosPessoaisId: number,
+    perfil: PerfilNomeEnum,
+    dados: AcessosGrupoUsuarioRequest,
+  ): Promise<AcessosIndividuaisResponse> {
+    return httpClient.put(`${GESTAO}/${dadosPessoaisId}/acessos-individuais`, dados, {
+      params: { perfil },
+    });
   }
 
   previaPerfil(dadosPessoaisId: number, perfil: PerfilNomeEnum): Promise<PreviaPerfilResponse> {

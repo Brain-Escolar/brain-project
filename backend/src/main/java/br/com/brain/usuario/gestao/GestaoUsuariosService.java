@@ -10,6 +10,9 @@ import br.com.brain.exception.ErrosSistema;
 import br.com.brain.permissao.ControlesDeGestao;
 import br.com.brain.permissao.GrupoUsuarioMembroRepository;
 import br.com.brain.permissao.GrupoUsuarioRepository;
+import br.com.brain.permissao.GrupoUsuarioService;
+import br.com.brain.permissao.dto.AcessosGrupoUsuarioDto;
+import br.com.brain.permissao.dto.AcessosIndividuaisDto;
 import br.com.brain.permissao.VinculoDeGrupo;
 import br.com.brain.professor.ProfessorRepository;
 import br.com.brain.responsavel.ResponsavelRepository;
@@ -17,6 +20,7 @@ import br.com.brain.secretario.SecretarioRepository;
 import br.com.brain.usuario.LinkDeSenhaService;
 import br.com.brain.usuario.gestao.dto.AcessoDoPerfilDto;
 import br.com.brain.usuario.gestao.dto.AcessoEfetivoDto;
+import br.com.brain.usuario.gestao.dto.AcessosIndividuaisSecaoDto;
 import br.com.brain.usuario.gestao.dto.AcoesLoginDto;
 import br.com.brain.usuario.gestao.dto.AlteracaoEmailPessoalDto;
 import br.com.brain.usuario.gestao.dto.FiltroUsuariosDto;
@@ -66,13 +70,14 @@ public class GestaoUsuariosService {
     private final AcessoGestaoUsuarios acesso;
     private final LinkDeSenhaService linkDeSenhaService;
     private final AcessoEfetivoCalculo calculo;
+    private final GrupoUsuarioService grupoUsuarioService;
 
     // ------------------------------------------------------------- leitura
 
     /** Cada linha leva as ações de quem vê, para o menu da linha (D53). */
     @Transactional(readOnly = true)
     public Page<UsuarioListaDto> listar(FiltroUsuariosDto filtro, Pageable pageable, DadosAutenticacao quemVe) {
-        var pagina = loginRepository.findAll(FiltrosUsuarios.de(filtro), pageable);
+        var pagina = loginRepository.findAll(FiltrosUsuarios.de(filtro, ocultaAdministradores(quemVe)), pageable);
         var ids = pagina.getContent().stream().map(login -> login.getDadosPessoais().getId()).toList();
         Map<Long, List<VinculoDeGrupo>> vinculos = ids.isEmpty() ? Map.of()
                 : membroRepository.findVinculosDe(ids).stream()
@@ -93,7 +98,7 @@ public class GestaoUsuariosService {
 
     @Transactional(readOnly = true)
     public UsuarioDetalheDto detalhar(Long dadosPessoaisId, DadosAutenticacao quemVe) {
-        var login = buscar(dadosPessoaisId);
+        var login = buscar(dadosPessoaisId, quemVe);
         var pessoa = login.getDadosPessoais();
         var perfis = AcessoGestaoUsuarios.perfis(login);
         return new UsuarioDetalheDto(pessoa.getId(), pessoa.getNome(), pessoa.getNomeSocial(), login.getEmail(),
@@ -101,8 +106,9 @@ public class GestaoUsuariosService {
                 login.getMotivoDesativacao(), login.getUltimoAcesso(), origens(pessoa.getId()),
                 acoes(login, quemVe, acesso.temControle(quemVe, ControlesDeGestao.LOGIN_GERENCIAR)),
                 new SecoesDto(acesso.temControle(quemVe, ControlesDeGestao.ACESSOS_VER),
-                        acesso.temControle(quemVe, ControlesDeGestao.PERFIS_GERENCIAR)),
-                perfisDeFuncao(login, quemVe));
+                        acesso.temControle(quemVe, ControlesDeGestao.PERFIS_GERENCIAR),
+                        acesso.temControle(quemVe, ControlesDeGestao.ACESSOS_INDIVIDUAIS_GERENCIAR)),
+                perfisDeFuncao(login, quemVe), secaoAcessosIndividuais(login, quemVe));
     }
 
     /**
@@ -113,7 +119,7 @@ public class GestaoUsuariosService {
     @Transactional(readOnly = true)
     public AcessoEfetivoDto acessoEfetivo(Long dadosPessoaisId, DadosAutenticacao quemVe) {
         acesso.exigirControle(quemVe, ControlesDeGestao.ACESSOS_VER);
-        var login = buscar(dadosPessoaisId);
+        var login = buscar(dadosPessoaisId, quemVe);
         var perfis = AcessoGestaoUsuarios.perfis(login);
         var vinculos = membroRepository.findVinculosDe(List.of(dadosPessoaisId));
 
@@ -132,6 +138,55 @@ public class GestaoUsuariosService {
 
         var guardados = gruposNormais(vinculos.stream().filter(v -> !perfis.contains(v.perfil())).toList());
         return new AcessoEfetivoDto(dadosPessoaisId, blocos, guardados);
+    }
+
+    // ------------------------------------------------------------- acessos individuais
+
+    /**
+     * Aba Acessos individuais (D59): o que a pessoa tem além dos grupos no
+     * perfil, e o que os grupos já dão. É a mesma conta da página que se abre
+     * pela aba Pessoas de um grupo; aqui vale o controle, a visibilidade do
+     * administrador (D60) e, para alterar, RU1 e o alcance.
+     */
+    @Transactional(readOnly = true)
+    public AcessosIndividuaisDto acessosIndividuais(Long dadosPessoaisId, PerfilNome perfil, DadosAutenticacao quemVe) {
+        acesso.exigirControle(quemVe, ControlesDeGestao.ACESSOS_INDIVIDUAIS_GERENCIAR);
+        exigirPerfilComGrupo(buscar(dadosPessoaisId, quemVe), perfil);
+        return grupoUsuarioService.acessosIndividuais(dadosPessoaisId, perfil);
+    }
+
+    @Transactional
+    public AcessosIndividuaisDto salvarAcessosIndividuais(Long dadosPessoaisId, PerfilNome perfil,
+            AcessosGrupoUsuarioDto dados, DadosAutenticacao quem) {
+        var login = buscarParaAgir(dadosPessoaisId, quem, ControlesDeGestao.ACESSOS_INDIVIDUAIS_GERENCIAR);
+        exigirPerfilComGrupo(login, perfil);
+        return grupoUsuarioService.salvarAcessosIndividuais(dadosPessoaisId, perfil, dados);
+    }
+
+    /** O ADMIN não passa por grupos (RV2), e só se configura o perfil que a pessoa tem (RV6). */
+    private static void exigirPerfilComGrupo(DadosAutenticacao login, PerfilNome perfil) {
+        if (perfil == PerfilNome.ADMIN) {
+            throw ErrosSistema.OperacaoInvalidaException.com(
+                    "O administrador já recebe tudo o que o perfil permite e não tem acesso individual.");
+        }
+        if (!AcessoGestaoUsuarios.perfis(login).contains(perfil)) {
+            throw ErrosSistema.OperacaoInvalidaException.com("A pessoa não tem o perfil " + perfil + ".");
+        }
+    }
+
+    private AcessosIndividuaisSecaoDto secaoAcessosIndividuais(DadosAutenticacao login, DadosAutenticacao quemVe) {
+        if (!acesso.temControle(quemVe, ControlesDeGestao.ACESSOS_INDIVIDUAIS_GERENCIAR)) {
+            return null;
+        }
+        var perfis = AcessoGestaoUsuarios.perfis(login).stream()
+                .filter(perfil -> perfil != PerfilNome.ADMIN)
+                .sorted()
+                .toList();
+        var bloqueio = AcessoGestaoUsuarios.ehOProprio(quemVe, login.getDadosPessoais().getId())
+                ? AcessoGestaoUsuarios.MOTIVO_PROPRIO
+                : AlcanceGestaoUsuarios.motivoForaDoAlcance(AcessoGestaoUsuarios.perfis(quemVe),
+                        AcessoGestaoUsuarios.perfis(login));
+        return new AcessosIndividuaisSecaoDto(perfis, bloqueio);
     }
 
     // ------------------------------------------------------------- ações de login
@@ -226,7 +281,7 @@ public class GestaoUsuariosService {
     /** O controle da ação, RU1 (o próprio) e RU2 (alcance). */
     DadosAutenticacao buscarParaAgir(Long dadosPessoaisId, DadosAutenticacao quem, String controle) {
         acesso.exigirControle(quem, controle);
-        var login = buscar(dadosPessoaisId);
+        var login = buscar(dadosPessoaisId, quem);
         if (AcessoGestaoUsuarios.ehOProprio(quem, dadosPessoaisId)) {
             throw new ErrosSistema.AcessoNegadoException(AcessoGestaoUsuarios.MOTIVO_PROPRIO);
         }
@@ -320,9 +375,22 @@ public class GestaoUsuariosService {
                 .toList();
     }
 
-    DadosAutenticacao buscar(Long dadosPessoaisId) {
-        return loginRepository.findByDadosPessoaisId(dadosPessoaisId)
+    /**
+     * D60: quem não é administrador não vê os administradores na tela de
+     * Usuários, nem na lista nem pelo endereço da página. Para ele, a pessoa
+     * não existe (404), e não "sem permissão", que contaria que ela é ADMIN.
+     */
+    DadosAutenticacao buscar(Long dadosPessoaisId, DadosAutenticacao quemVe) {
+        var login = loginRepository.findByDadosPessoaisId(dadosPessoaisId)
+                .filter(encontrado -> !ocultaAdministradores(quemVe)
+                        || !AcessoGestaoUsuarios.perfis(encontrado).contains(PerfilNome.ADMIN))
                 .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Usuário", dadosPessoaisId));
+        return login;
+    }
+
+    /** Só o ADMIN vê outros administradores na tela de Usuários (D60). */
+    static boolean ocultaAdministradores(DadosAutenticacao quemVe) {
+        return !AcessoGestaoUsuarios.perfis(quemVe).contains(PerfilNome.ADMIN);
     }
 
     private UsuarioListaDto linha(DadosAutenticacao login, List<VinculoDeGrupo> vinculos, AcoesLoginDto acoes) {

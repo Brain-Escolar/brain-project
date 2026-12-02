@@ -54,7 +54,7 @@ public class PerfisUsuarioService {
     @Transactional(readOnly = true)
     public PreviaPerfilDto previa(Long dadosPessoaisId, PerfilNome perfil, DadosAutenticacao quem) {
         acesso.exigirControle(quem, ControlesDeGestao.PERFIS_GERENCIAR);
-        var login = gestaoService.buscar(dadosPessoaisId);
+        var login = gestaoService.buscar(dadosPessoaisId, quem);
         var alvo = AcessoGestaoUsuarios.perfis(login);
         var bloqueio = bloqueio(login, quem, perfil);
         var vinculos = membroRepository.findVinculosDe(List.of(dadosPessoaisId)).stream()
