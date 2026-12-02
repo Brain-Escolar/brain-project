@@ -2,15 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  AppBar as MuiAppBar,
-  Badge,
-  Container,
-  IconButton,
-  Toolbar,
-  Typography,
-} from "@mui/material";
+import { AppBar as MuiAppBar, Container, IconButton, Toolbar, useMediaQuery } from "@mui/material";
 import Box from "@mui/material/Box";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,17 +16,18 @@ import { usePermissoes } from "@/hooks/usePermissoes";
 import { UserRoleEnum } from "@/enums";
 import { useTheme } from "@mui/material/styles";
 import { UserMenu } from "@/components/appBar/userMenu";
-import { DynamicModuleMenu } from "@/components/appBar/dynamicModuleMenu/DynamicModuleMenu";
 import { MobileNavDrawer } from "@/components/appBar/mobileNavDrawer/MobileNavDrawer";
 import { getMenuOrdenado } from "@/constants/routesConfig";
 import { useEscolaAtual } from "@/hooks/useEscolaAtual";
 import { MarcaDaEscola } from "@/components/appBar/MarcaDaEscola";
+import { LARGURA_RAIL } from "@/components/menuLateral/MenuLateral";
+import { useMenuLateral } from "@/contexts/MenuLateralContext";
 
 export default function AppBar() {
-  const pathname = usePathname();
   const { user } = useAuth();
   const theme = useTheme();
-  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+  const desktop = useMediaQuery(theme.breakpoints.up("md"));
+  const { expandido, alternarExpandido, gavetaAberta, setGavetaAberta } = useMenuLateral();
 
   const { perfilAtivo } = usePerfilAtivo();
   const { podeVerRota } = usePermissoes();
@@ -43,7 +36,7 @@ export default function AppBar() {
   const unreadConversas = useUnreadConversas();
   const { data: escola } = useEscolaAtual();
 
-  // O menu segue o perfil ATIVO, nao a uniao dos perfis: quem acumula troca no
+  // A gaveta do celular segue o perfil ATIVO, nao a uniao dos perfis: quem acumula troca no
   // SeletorPerfil e ve um mundo por vez. E so mostra as telas liberadas nos
   // grupos da pessoa (podeVerRota).
   // Início primeiro, depois o trabalho do perfil, a comunicação e a administração.
@@ -62,7 +55,6 @@ export default function AppBar() {
   const appBarBorder = theme.palette.divider;
   const appBarText = theme.palette.text.primary;
   const appBarTextMuted = theme.palette.text.secondary;
-  const accent = theme.palette.primary.main; // cor da escola (azul Brain por padrão)
   const menuBg = theme.palette.background.paper;
   const menuHoverBg = theme.palette.action.hover;
 
@@ -74,20 +66,38 @@ export default function AppBar() {
         width: "100%",
         bgcolor: appBarBg,
         color: appBarText,
-        borderBottom: "1px solid",
+        // No desktop o topo emenda no menu lateral (mesma moldura, sem linha);
+        // no celular continua separado da página por uma linha.
+        borderBottom: { xs: "1px solid", md: "none" },
         borderBottomColor: appBarBorder,
-        boxShadow: "var(--shadows-level1)",
+        boxShadow: { xs: "var(--shadows-level1)", md: "none" },
       }}
     >
-      <Container maxWidth={false} disableGutters sx={{ px: { xs: 2, sm: 3 } }}>
+      <Container
+        maxWidth={false}
+        disableGutters
+        sx={{ pl: { xs: 2, sm: 3, md: 0 }, pr: { xs: 2, sm: 3 } }}
+      >
         <Toolbar disableGutters sx={{ minHeight: "4rem" }}>
-          <IconButton
-            aria-label="Abrir menu"
-            onClick={() => setMobileNavOpen(true)}
-            sx={{ display: { xs: "inline-flex", md: "none" }, mr: 1, color: appBarText }}
+          {/* No desktop o botão fica centrado na coluna do rail, alinhado aos ícones. */}
+          <Box
+            sx={{
+              width: { md: LARGURA_RAIL },
+              display: "flex",
+              justifyContent: { md: "center" },
+              flex: "none",
+              mr: { xs: 1, md: 0.5 },
+            }}
           >
-            <MenuRounded />
-          </IconButton>
+            <IconButton
+              aria-label={desktop ? (expandido ? "Recolher menu" : "Expandir menu") : "Abrir menu"}
+              aria-expanded={desktop ? expandido : gavetaAberta}
+              onClick={() => (desktop ? alternarExpandido() : setGavetaAberta(true))}
+              sx={{ color: appBarText }}
+            >
+              <MenuRounded />
+            </IconButton>
+          </Box>
 
           {/* Logo com o nome da escola embaixo, em todas as telas. */}
           <Link
@@ -102,75 +112,6 @@ export default function AppBar() {
           >
             <MarcaDaEscola nome={escola?.nome} logoUrl={escola?.logoUrl} />
           </Link>
-
-          <Box
-            sx={{
-              display: { xs: "none", md: "flex" },
-              alignItems: "center",
-              justifyContent: "flex-start",
-              // Menu maior que a tela quebra em mais uma linha: sem isso, ele
-              // empurrava o sino e o avatar para fora, e não há como rolar até lá.
-              flexWrap: "wrap",
-              minWidth: 0,
-              columnGap: 2.5,
-              // Folga para o contador de "Fale conosco" não cortar no topo da tela.
-              py: 0.75,
-              ml: 3,
-            }}
-          >
-            {itensDoMenu.map((item) => {
-              if (item.tipo === "modulo") {
-                const mod = item.modulo;
-                return (
-                  <DynamicModuleMenu
-                    key={mod.id}
-                    role={perfilAtivo}
-                    moduleId={mod.id}
-                    moduleText={mod.text}
-                    moduleIcon={mod.icon}
-                    menuBg={menuBg}
-                    menuHoverBg={menuHoverBg}
-                    textColor={appBarText}
-                    mutedTextColor={appBarTextMuted}
-                    borderColor={appBarBorder}
-                    accentColor={accent}
-                  />
-                );
-              }
-              const route = item.rota;
-              const isActive = pathname === route.router;
-              const badgeCount = route.showBadge ? unreadConversas : 0;
-              return (
-                <Link key={route.router} href={route.router} style={{ textDecoration: "none" }}>
-                  <Badge badgeContent={badgeCount} color="error" max={99}>
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 0.75,
-                        py: 0.5,
-                        color: isActive ? accent : appBarTextMuted,
-                        transition: "color 0.15s ease",
-                        "&:hover": { color: theme.palette.text.primary },
-                      }}
-                    >
-                      {React.cloneElement(route.icon, { sx: { fontSize: 20, color: "inherit" } })}
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: isActive ? 600 : 500,
-                          color: "inherit",
-                          fontSize: "14px",
-                        }}
-                      >
-                        {route.text}
-                      </Typography>
-                    </Box>
-                  </Badge>
-                </Link>
-              );
-            })}
-          </Box>
 
           <Box sx={{ flexGrow: 1 }} />
 
@@ -206,8 +147,8 @@ export default function AppBar() {
       </Container>
 
       <MobileNavDrawer
-        open={mobileNavOpen}
-        onClose={() => setMobileNavOpen(false)}
+        open={gavetaAberta && !desktop}
+        onClose={() => setGavetaAberta(false)}
         role={perfilAtivo}
         itens={itensDoMenu}
         unreadConversas={unreadConversas}
