@@ -14,7 +14,7 @@ import { ItemDoRail } from "./ItemDoRail";
 import { PainelDoModulo } from "./PainelDoModulo";
 import { rotaEstaAtiva } from "./rotaAtiva";
 
-export const LARGURA_RAIL = 88;
+export const LARGURA_RAIL = 72;
 export const LARGURA_RAIL_EXPANDIDO = 248;
 
 /** Move o foco entre os itens de uma lista com as setas para cima e para baixo. */

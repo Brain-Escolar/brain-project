@@ -12,7 +12,7 @@ interface ItemDoRailProps {
   icone: React.JSX.Element;
   /** A tela atual é esta (ou está dentro deste módulo). */
   ativo: boolean;
-  /** Rail expandido: ícone e nome lado a lado. Recolhido: nome embaixo do ícone. */
+  /** Rail expandido: ícone e nome lado a lado. Recolhido: só o ícone. */
   expandido: boolean;
   badge?: number;
   /** Link direto para uma tela. */
@@ -24,9 +24,10 @@ interface ItemDoRailProps {
 }
 
 /**
- * Uma entrada do rail. O nome fica sempre em uma linha; se não couber, termina
- * em reticências e o nome inteiro aparece num tooltip ao passar o mouse ou focar
- * pelo teclado. Sem corte, não há tooltip.
+ * Uma entrada do rail. Recolhido, mostra só o ícone, e o nome aparece num
+ * tooltip ao passar o mouse ou focar pelo teclado. Expandido, o nome fica em
+ * uma linha; se não couber, termina em reticências e ganha o mesmo tooltip.
+ * Módulo leva um "›" para se diferenciar de uma tela.
  */
 export function ItemDoRail({
   texto,
@@ -41,10 +42,18 @@ export function ItemDoRail({
 }: ItemDoRailProps) {
   const rotuloRef = React.useRef<HTMLSpanElement>(null);
   const [cortado, setCortado] = React.useState(false);
-  const medir = () => {
+
+  // Medido depois de desenhar (e não ao passar o mouse): o tooltip decide se
+  // abre no mesmo evento, então o título já precisa estar certo antes.
+  React.useEffect(() => {
     const el = rotuloRef.current;
-    setCortado(!!el && el.scrollWidth > el.clientWidth + 1);
-  };
+    if (!expandido || !el) return;
+    const medir = () => setCortado(el.scrollWidth > el.clientWidth + 1);
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, [expandido, texto]);
 
   const ehModulo = !!moduloId;
   const destaque = ativo || painelAberto;
@@ -54,9 +63,10 @@ export function ItemDoRail({
       <Box
         className="pilula"
         sx={(theme) => ({
+          position: "relative",
           width: expandido ? 32 : 48,
-          height: expandido ? 32 : 26,
-          borderRadius: "13px",
+          height: expandido ? 32 : 40,
+          borderRadius: "12px",
           display: "grid",
           placeItems: "center",
           flex: "none",
@@ -76,25 +86,31 @@ export function ItemDoRail({
         >
           {React.cloneElement(icone, { sx: { fontSize: 22, color: "inherit" } })}
         </Badge>
+        {ehModulo && !expandido && (
+          <ChevronRightRounded
+            aria-hidden
+            sx={{ position: "absolute", right: -1, fontSize: 16, color: "inherit", opacity: 0.8 }}
+          />
+        )}
       </Box>
-      <Typography
-        ref={rotuloRef}
-        component="span"
-        noWrap
-        sx={{
-          display: "block",
-          width: expandido ? "auto" : "100%",
-          flex: expandido ? 1 : "none",
-          px: expandido ? 0 : 0.25,
-          fontSize: expandido ? 14 : 12,
-          lineHeight: 1.2,
-          fontWeight: destaque ? 600 : expandido ? 500 : 600,
-          color: "inherit",
-          textAlign: expandido ? "left" : "center",
-        }}
-      >
-        {texto}
-      </Typography>
+      {expandido && (
+        <Typography
+          ref={rotuloRef}
+          component="span"
+          noWrap
+          sx={{
+            display: "block",
+            flex: 1,
+            fontSize: 14,
+            lineHeight: 1.2,
+            fontWeight: destaque ? 600 : 500,
+            color: "inherit",
+            textAlign: "left",
+          }}
+        >
+          {texto}
+        </Typography>
+      )}
       {ehModulo && expandido && (
         <ChevronRightRounded sx={{ fontSize: 20, color: "text.secondary", flex: "none" }} />
       )}
@@ -103,13 +119,12 @@ export function ItemDoRail({
 
   const raizSx = (theme: import("@mui/material/styles").Theme) => ({
     display: "flex",
-    flexDirection: expandido ? ("row" as const) : ("column" as const),
     alignItems: "center",
-    gap: expandido ? 1.25 : 0.25,
+    justifyContent: expandido ? "flex-start" : "center",
+    gap: 1.25,
     width: "100%",
-    minHeight: expandido ? 40 : 48,
-    px: expandido ? 1 : 0.25,
-    py: expandido ? 0 : 0.5,
+    minHeight: expandido ? 40 : 44,
+    px: expandido ? 1 : 0,
     borderRadius: "12px",
     flex: "none",
     color: destaque ? "primary.main" : "text.secondary",
@@ -131,13 +146,16 @@ export function ItemDoRail({
   const comum = {
     "data-item-rail": "",
     "aria-label": badge > 0 ? `${texto} (${badge} não lidas)` : texto,
-    onMouseEnter: medir,
-    onFocus: medir,
     sx: raizSx,
   };
 
   return (
-    <Tooltip title={cortado ? texto : ""} placement="right" arrow enterDelay={150}>
+    <Tooltip
+      title={!painelAberto && (!expandido || cortado) ? texto : ""}
+      placement="right"
+      arrow
+      enterDelay={150}
+    >
       {ehModulo ? (
         <ButtonBase
           {...comum}
