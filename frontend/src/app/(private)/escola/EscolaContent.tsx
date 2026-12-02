@@ -15,23 +15,20 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { COR_PADRAO, normalizarHex, resolverCor } from "@/styles/coresEscola";
 import { mensagemDoBackend } from "@/utils/erroApi";
 import PreviaCor from "./PreviaCor";
+import SecaoLogomarca from "./SecaoLogomarca";
 import SeletorDeCor from "./SeletorDeCor";
 import * as S from "./styles";
 
 const schema = z.object({
-  nome: z
-    .string()
-    .trim()
-    .min(1, "Informe o nome da escola.")
-    .max(120, "Use até 120 caracteres."),
+  nome: z.string().trim().min(1, "Informe o nome da escola.").max(120, "Use até 120 caracteres."),
   cor: z.string().regex(/^#[0-9A-F]{6}$/i, "Use o formato #RRGGBB."),
 });
 
 type EscolaForm = z.infer<typeof schema>;
 
 /**
- * Tela Escola: como a escola aparece no sistema. Por enquanto, o nome e a cor;
- * cada assunto novo entra como mais uma seção.
+ * Tela Escola: como a escola aparece no sistema. O nome, a logomarca e a cor;
+ * cada assunto novo entra como mais uma seção. Só o administrador abre (D58).
  *
  * A cor escolhida já vale nesta aba, como prévia, antes de salvar; ao sair sem
  * salvar, volta a da escola. Guarda-se a cor escolhida; o ajuste de contraste
@@ -110,7 +107,7 @@ export default function EscolaContent() {
         <BrainFormProvider methodsHookForm={methodsHookForm} onSubmit={handleSubmit(onFormSubmit)}>
           <ContainerSection
             title="Identificação"
-            description="O nome aparece embaixo do logo, na aba do navegador, no login e no cabeçalho do boletim e do histórico."
+            description="O nome aparece embaixo da logomarca, na aba do navegador, no login e no cabeçalho do boletim e do histórico."
           >
             <S.CampoNome>
               <BrainTextFieldControlled<EscolaForm>
@@ -122,9 +119,14 @@ export default function EscolaContent() {
             </S.CampoNome>
           </ContainerSection>
 
+          <SecaoLogomarca
+            logoUrl={escola?.logoUrl ?? null}
+            nomeEscola={nomeDigitado.trim() || escola?.nome || ""}
+          />
+
           <ContainerSection
             title="Cor do sistema"
-            description="Usada em botões, links, menu e destaques, no logo do topo, no login e nos documentos impressos."
+            description="Usada em botões, links, menu e destaques, no nome da escola no topo, no login e nos documentos impressos."
           >
             <S.CorLayout>
               <div>
@@ -142,7 +144,11 @@ export default function EscolaContent() {
                 )}
               </div>
 
-              <PreviaCor paleta={resolvida.paleta} nomeEscola={nomeDigitado.trim()} />
+              <PreviaCor
+                paleta={resolvida.paleta}
+                nomeEscola={nomeDigitado.trim()}
+                logoUrl={escola?.logoUrl}
+              />
             </S.CorLayout>
 
             {corMudou && (

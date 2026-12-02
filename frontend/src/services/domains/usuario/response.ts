@@ -77,9 +77,20 @@ export interface UsuarioDetalheResponse {
   origens: OrigemCadastroResponse[];
   acoes: AcoesLoginResponse;
   /** Seções que quem vê pode abrir, além de cabeçalho e login. */
-  secoes: { acessoEfetivo: boolean; perfis: boolean };
+  secoes: { acessoEfetivo: boolean; perfis: boolean; acessosIndividuais: boolean };
   /** Vazio para quem não gerencia perfis. */
   perfisDeFuncao: PerfilDeFuncaoResponse[];
+  /** Aba Acessos individuais (D59); nulo para quem não tem o controle. */
+  acessosIndividuais: AcessosIndividuaisSecaoResponse | null;
+}
+
+/**
+ * Perfis em que a pessoa pode ter acesso individual (os dela, menos o ADMIN)
+ * e, quando quem vê não pode alterar, o motivo.
+ */
+export interface AcessosIndividuaisSecaoResponse {
+  perfis: PerfilNomeEnum[];
+  bloqueio: string | null;
 }
 
 /** Uma linha da seção Perfis: conceder (se não tem) ou remover (se tem). */

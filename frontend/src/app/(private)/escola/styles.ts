@@ -147,6 +147,66 @@ export const Rodape = styled.div`
   }
 `;
 
+// ── Logomarca ─────────────────────────────────────────────────────────────
+
+export const LogoLayout = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+  }
+`;
+
+/** Fundo xadrez discreto: mostra se a logomarca tem fundo transparente. */
+export const LogoMoldura = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 220px;
+  height: 110px;
+  flex-shrink: 0;
+  padding: 12px;
+  border: 1px dashed ${cssVarColor("border")};
+  border-radius: ${cssVarRadius("md")};
+  background: ${cssVarColor("surfaceSunken")};
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .vazio {
+    color: ${cssVarColor("textTertiary")};
+    font-size: ${cssVarFontSize("body2")};
+  }
+
+  @media (max-width: 600px) {
+    width: 100%;
+  }
+`;
+
+export const LogoAcoes = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+`;
+
+export const LogoBotoes = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+export const LogoDica = styled.p`
+  margin: 0;
+  color: ${cssVarColor("textSecondary")};
+  font-size: ${cssVarFontSize("body2")};
+`;
+
 // ── Prévia ────────────────────────────────────────────────────────────────
 
 export const Previa = styled.div`

@@ -107,6 +107,8 @@ class GestaoUsuariosIntegracaoTest {
         var carla = login("Carla " + marca, PerfilNome.SECRETARIO, PerfilNome.ADMIN);
         var davi = login("Davi " + marca, PerfilNome.SECRETARIO);
         grupoPadraoService.vincular(davi.getDadosPessoais(), PerfilNome.SECRETARIO);
+        // Só o ADMIN vê outro administrador na lista (D60).
+        gestor = login("Gestor admin", PerfilNome.ADMIN);
 
         var linhaCarla = linha(carla);
         assertThat(linhaCarla.perfisSemAcesso()).containsExactly(PerfilNome.SECRETARIO);
@@ -219,9 +221,12 @@ class GestaoUsuariosIntegracaoTest {
         var admin = login("Admin", PerfilNome.ADMIN);
         login("Outro admin", PerfilNome.ADMIN);
 
+        // Para o diretor, o administrador nem aparece (D60). A regra de alcance continua
+        // valendo para quem tem DIRETOR e ADMIN ao mesmo tempo.
         assertThatThrownBy(() -> service.desativar(idDe(admin), diretor))
-                .isInstanceOf(ErrosSistema.AcessoNegadoException.class)
-                .hasMessageContaining("administrador");
+                .isInstanceOf(ErrosSistema.RecursoNaoEncontradoException.class);
+        assertThat(AlcanceGestaoUsuarios.motivoForaDoAlcance(Set.of(PerfilNome.DIRETOR), Set.of(PerfilNome.ADMIN)))
+                .contains("administrador");
         assertThat(service.desativar(idDe(diretor), admin).situacao()).isEqualTo(SituacaoLogin.DESATIVADO);
     }
 
@@ -360,7 +365,7 @@ class GestaoUsuariosIntegracaoTest {
         assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(diretor), dados, diretor))
                 .isInstanceOf(ErrosSistema.AcessoNegadoException.class);
         assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(admin), dados, diretor))
-                .isInstanceOf(ErrosSistema.AcessoNegadoException.class);
+                .isInstanceOf(ErrosSistema.RecursoNaoEncontradoException.class);
         assertThatThrownBy(() -> service.alterarEmailPessoal(idDe(professor), dados, secretaria))
                 .isInstanceOf(ErrosSistema.AcessoNegadoException.class);
         assertThat(service.detalhar(idDe(professor), secretaria).acoes().alterarEmailPessoal()).isFalse();

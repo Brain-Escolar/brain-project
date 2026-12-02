@@ -693,8 +693,8 @@ export const ROUTES: RouteConfig[] = [
     livre: true,
   },
   {
-    // Nome e cor da escola (V129, docs/permissoes.md, D56). No menu do diretor,
-    // fica em Gestão Escolar.
+    // Nome, logomarca e cor da escola (V129, docs/permissoes.md, D56). Só do
+    // ADMIN desde a V130 (D58).
     text: RouteLabelsEnum.ESCOLA,
     icon: <SchoolOutlinedIcon fontSize="small" />,
     router: RoutesEnum.ESCOLA,
@@ -781,15 +781,6 @@ export const ROUTES: RouteConfig[] = [
     roles: [UserRoleEnum.DIRETOR],
     moduleMenu: RoutesModuleEnum.GESTAO_ESCOLAR,
     caption: "Calendário, bimestres e virada de ano",
-  },
-  {
-    text: RouteLabelsEnum.ESCOLA,
-    icon: <SchoolOutlinedIcon fontSize="small" />,
-    router: RoutesEnum.ESCOLA,
-    isShowMenu: true,
-    roles: [UserRoleEnum.DIRETOR],
-    moduleMenu: RoutesModuleEnum.GESTAO_ESCOLAR,
-    caption: "Nome e cor do sistema",
   },
   {
     text: RouteLabelsEnum.ACOMPANHAMENTO_PROFESSOR,

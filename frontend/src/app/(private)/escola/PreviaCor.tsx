@@ -5,8 +5,6 @@ import { darkTheme, lightTheme } from "@/styles/theme";
 import { PaletaEscola, tokensDaEscola } from "@/styles/coresEscola";
 import * as S from "./styles";
 
-const WORDMARK = "/brand/logo/brain-wordmark-azul.svg";
-
 const MODOS = [
   { modo: "claro", rotulo: "Claro", base: lightTheme.colors },
   { modo: "escuro", rotulo: "Escuro", base: darkTheme.colors },
@@ -17,12 +15,19 @@ const MODOS = [
  * (não os tokens da página) para o escuro aparecer mesmo com o sistema no
  * claro, e vice-versa.
  */
-export default function PreviaCor({ paleta, nomeEscola }: { paleta: PaletaEscola; nomeEscola: string }) {
+export default function PreviaCor({
+  paleta,
+  nomeEscola,
+  logoUrl,
+}: {
+  paleta: PaletaEscola;
+  nomeEscola: string;
+  logoUrl?: string | null;
+}) {
   return (
     <S.Previa aria-label={`Prévia da cor ${paleta.claro.primary}`}>
       {MODOS.map(({ modo, rotulo, base }) => {
         const tons = tokensDaEscola(paleta, modo);
-        const escuro = modo === "escuro";
         const pilula: CSSProperties = {
           display: "inline-flex",
           alignItems: "center",
@@ -57,17 +62,25 @@ export default function PreviaCor({ paleta, nomeEscola }: { paleta: PaletaEscola
                   borderBottom: `1px solid ${base.border}`,
                 }}
               >
-                <span
-                  style={{
-                    width: 52,
-                    height: 18,
-                    flexShrink: 0,
-                    backgroundColor: escuro ? "#FFFFFF" : tons.primary,
-                    mask: `url(${WORDMARK}) center / contain no-repeat`,
-                    WebkitMask: `url(${WORDMARK}) center / contain no-repeat`,
-                  }}
-                />
-                <span style={{ width: 1, height: 16, background: base.border, flexShrink: 0 }} />
+                {logoUrl && (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- link temporário do S3 */}
+                    <img
+                      src={logoUrl}
+                      alt=""
+                      style={{
+                        height: 18,
+                        width: "auto",
+                        maxWidth: 72,
+                        objectFit: "contain",
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span
+                      style={{ width: 1, height: 16, background: base.border, flexShrink: 0 }}
+                    />
+                  </>
+                )}
                 <span
                   style={{
                     fontSize: 13,
@@ -120,7 +133,9 @@ export default function PreviaCor({ paleta, nomeEscola }: { paleta: PaletaEscola
                     Destaque
                   </span>
                 </div>
-                <span style={{ fontSize: 13, fontWeight: 600, color: tons.primary }}>Ver mais ›</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: tons.primary }}>
+                  Ver mais ›
+                </span>
               </div>
             </div>
           </div>

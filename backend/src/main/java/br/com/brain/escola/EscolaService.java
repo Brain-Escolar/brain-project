@@ -12,20 +12,31 @@ import br.com.brain.escola.dto.EscolaAtualDto;
 import br.com.brain.escola.dto.EscolaLoginDto;
 import br.com.brain.enums.PerfilNome;
 import br.com.brain.exception.ErrosSistema;
+import br.com.brain.infra.aws.S3Service;
 import br.com.brain.infra.multitenancy.TenantContext;
 import br.com.brain.infra.multitenancy.TenantFlywayMigrationService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.Duration;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EscolaService {
+
+    /** O link da logomarca vale o dia de trabalho; a tela busca a escola de novo a cada carga. */
+    private static final Duration VALIDADE_LINK_LOGO = Duration.ofHours(12);
+
+    private final S3Service s3Service;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -114,13 +125,65 @@ public class EscolaService {
     public EscolaAtualDto buscarAtual() {
         var schema = TenantContext.getTenantId();
         return jdbcTemplate.query(
-                        "SELECT codigo, nome, cor FROM public.escolas WHERE schema_name = ?",
+                        "SELECT codigo, nome, cor, logo_chave FROM public.escolas WHERE schema_name = ?",
                         (rs, rowNum) -> new EscolaAtualDto(rs.getString("codigo"), rs.getString("nome"),
-                                CorEscola.deBanco(rs.getString("cor"))),
+                                CorEscola.deBanco(rs.getString("cor")), linkDaLogo(rs.getString("logo_chave"))),
                         schema)
                 .stream()
                 .findFirst()
                 .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Escola", schema));
+    }
+
+    /**
+     * Tela Escola: troca a logomarca (D58). Ela aparece no topo do sistema no
+     * lugar do logo Brain. O arquivo antigo é apagado do S3 depois que a troca
+     * foi gravada.
+     */
+    public EscolaAtualDto atualizarLogo(MultipartFile arquivo) {
+        var schema = TenantContext.getTenantId();
+        var logo = LogoEscola.ler(arquivo);
+        var anterior = chaveDaLogo(schema);
+        var chave = s3Service.upload(LogoEscola.chave(schema, logo.extensao()), logo.conteudo(), logo.contentType());
+        jdbcTemplate.update("UPDATE public.escolas SET logo_chave = ? WHERE schema_name = ?", chave, schema);
+        apagarDoS3(anterior);
+        return buscarAtual();
+    }
+
+    /** Tela Escola: tira a logomarca. O topo passa a mostrar só o nome da escola. */
+    public EscolaAtualDto removerLogo() {
+        var schema = TenantContext.getTenantId();
+        var anterior = chaveDaLogo(schema);
+        jdbcTemplate.update("UPDATE public.escolas SET logo_chave = NULL WHERE schema_name = ?", schema);
+        apagarDoS3(anterior);
+        return buscarAtual();
+    }
+
+    private String chaveDaLogo(String schema) {
+        return jdbcTemplate.query("SELECT logo_chave FROM public.escolas WHERE schema_name = ?",
+                        (rs, rowNum) -> Optional.ofNullable(rs.getString("logo_chave")), schema)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Escola", schema))
+                .orElse(null);
+    }
+
+    private String linkDaLogo(String chave) {
+        if (chave == null || chave.isBlank()) {
+            return null;
+        }
+        return s3Service.generatePresignedDownloadUrl(chave, VALIDADE_LINK_LOGO);
+    }
+
+    /** O arquivo antigo que sobrar no S3 não aparece em lugar nenhum: a falha só vai para o log. */
+    private void apagarDoS3(String chave) {
+        if (chave == null || chave.isBlank()) {
+            return;
+        }
+        try {
+            s3Service.delete(chave);
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível apagar a logomarca antiga {} do S3", chave, e);
+        }
     }
 
     /**

@@ -155,7 +155,9 @@ class AcessosIndividuaisIntegracaoTest {
         var catalogo = catalogoService.catalogoIndividual(SECRETARIO);
         var doPerfil = catalogoService.catalogo(SECRETARIO);
 
-        assertThat(catalogo.telas()).hasSize(69).extracting(TelaCatalogoDto::nome).isSorted();
+        // O sistema inteiro menos a tela Escola, que nenhum acesso individual dá (D58).
+        assertThat(catalogo.telas()).hasSize(68).extracting(TelaCatalogoDto::nome).isSorted();
+        assertThat(catalogo.telas()).extracting(TelaCatalogoDto::codigo).doesNotContain("ESCOLA");
         assertThat(catalogo.telas().stream().filter(TelaCatalogoDto::doPerfil).map(TelaCatalogoDto::codigo))
                 .containsExactlyInAnyOrderElementsOf(doPerfil.telas().stream().map(TelaCatalogoDto::codigo).toList());
         var controlesDoDetalhe = catalogo.telas().stream().filter(t -> t.codigo().equals("ALUNO_DETALHE"))

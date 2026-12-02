@@ -11,4 +11,6 @@ export interface EscolaAtualResponse {
   nome: string;
   /** #RRGGBB, a cor que a escola escolheu (sem o ajuste de contraste). */
   cor: string;
+  /** Link temporário (12 horas) da logomarca no S3; nulo sem logomarca. */
+  logoUrl: string | null;
 }

@@ -7,6 +7,7 @@ import { usuarioApi } from "@/services/api";
 import { mensagemDeErro } from "@/hooks/useDocumentoMutations";
 import { PerfilNomeEnum } from "@/enums/PerfilNomeEnum";
 import { FiltroUsuariosParams, UsuarioDetalheResponse } from "@/services/domains/usuario";
+import { AcessosGrupoUsuarioRequest } from "@/services/domains/grupo-usuario";
 
 /** Lista da tela de Usuários, paginada e filtrada no servidor. */
 export function useUsuarios(params: FiltroUsuariosParams) {
@@ -181,4 +182,49 @@ export function usePerfilMutations() {
   });
 
   return { conceder, remover };
+}
+
+/** Aba Acessos individuais (D59): o que a pessoa tem além dos grupos, num perfil. */
+export function useAcessosIndividuaisDoUsuario(
+  dadosPessoaisId: number,
+  perfil: PerfilNomeEnum | null,
+) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: QUERY_KEYS.usuarios.individuais(dadosPessoaisId, perfil ?? ""),
+    queryFn: () => usuarioApi.acessosIndividuais(dadosPessoaisId, perfil!),
+    enabled: perfil != null,
+  });
+  return {
+    acessos: data ?? null,
+    loading: isLoading,
+    error: error ? mensagemDeErro(error, "Erro ao carregar os acessos individuais.") : null,
+  };
+}
+
+/**
+ * Salva os acessos individuais pela página da pessoa. A lista, o detalhe, o
+ * acesso efetivo e a tela de grupos mostram o resultado, então todos recarregam.
+ */
+export function useSalvarAcessosIndividuaisDoUsuario() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: ({
+      dadosPessoaisId,
+      perfil,
+      dados,
+    }: {
+      dadosPessoaisId: number;
+      perfil: PerfilNomeEnum;
+      dados: AcessosGrupoUsuarioRequest;
+    }) => usuarioApi.salvarAcessosIndividuais(dadosPessoaisId, perfil, dados),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.usuarios.all });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gruposUsuarios.all });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.permissoes.all });
+      toast.success("Acessos individuais salvos.");
+    },
+    onError: (error) =>
+      toast.error(mensagemDeErro(error, "Erro ao salvar os acessos individuais.")),
+  });
 }
