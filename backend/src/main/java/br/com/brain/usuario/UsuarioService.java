@@ -22,6 +22,8 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
@@ -66,8 +68,21 @@ public class UsuarioService {
         var nomeParaSaudacao = dadosPessoais.getNomeSocial() != null && !dadosPessoais.getNomeSocial().isBlank()
                 ? dadosPessoais.getNomeSocial()
                 : dadosPessoais.getNome();
-        emailService.enviarEmailVerificacao(nomeParaSaudacao, dadosPessoais.getEmail(), senha, usuario,
-                schema);
+        Runnable enviar = () -> emailService.enviarEmailVerificacao(nomeParaSaudacao, dadosPessoais.getEmail(),
+                senha, usuario, schema);
+        // Só depois do commit: se a transação de quem chamou voltar atrás (a
+        // importação da planilha de implantação é tudo ou nada), a pessoa não
+        // pode receber um link para um login que não foi gravado.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    enviar.run();
+                }
+            });
+        } else {
+            enviar.run();
+        }
         return usuarioCriado.getId();
     }
 

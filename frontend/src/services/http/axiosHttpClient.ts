@@ -65,6 +65,7 @@ export class AxiosHttpClient implements HttpClient {
       const response = await this.client.get<TResponse>(url, {
         params: options?.params,
         headers: options?.headers,
+        responseType: options?.responseType,
       });
       return response.data;
     } catch (error) {

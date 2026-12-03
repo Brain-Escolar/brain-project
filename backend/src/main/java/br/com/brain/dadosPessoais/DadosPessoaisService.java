@@ -34,6 +34,17 @@ public class DadosPessoaisService {
     }
 
     /**
+     * Confere, sem gravar, se {@link #reaproveitarOuCriar} aceitaria a pessoa:
+     * lanca o mesmo erro que ele lancaria (CPF de uma pessoa e e-mail de
+     * outra, e-mail de alguem com outro nome). A importacao da planilha de
+     * implantacao usa para apontar a linha antes de comecar a gravar.
+     */
+    @Transactional
+    public void conferirReaproveitamento(String cpf, String email, String nome) {
+        buscarExistente(cpf, email, nome);
+    }
+
+    /**
      * Uma pessoa tem um unico dados_pessoais, seja qual for o papel: o
      * professor que tambem e responsavel e a mesma linha nas duas tabelas de
      * ator. Todo cadastro de ator passa por aqui em vez de salvar um

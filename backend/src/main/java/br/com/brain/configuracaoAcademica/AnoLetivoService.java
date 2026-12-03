@@ -234,7 +234,7 @@ public class AnoLetivoService {
      * Período fechado é definitivo: mudar as datas dele mudaria o bimestre de
      * notas e chamadas já fechadas. Para alterar, reabra antes.
      */
-    static void exigirFechadosIntactos(List<PeriodoLetivo> atuais, List<PeriodosLetivosRequest.Periodo> novos) {
+    public static void exigirFechadosIntactos(List<PeriodoLetivo> atuais, List<PeriodosLetivosRequest.Periodo> novos) {
         for (var atual : atuais) {
             if (!atual.isFechado()) {
                 continue;
@@ -332,7 +332,7 @@ public class AnoLetivoService {
      * Períodos em ordem, sem sobreposição e dentro do próprio ano civil (ou
      * terminando até janeiro do seguinte, que é onde recuperação final cai).
      */
-    static void validarCalendario(int ano, List<PeriodosLetivosRequest.Periodo> periodos) {
+    public static void validarCalendario(int ano, List<PeriodosLetivosRequest.Periodo> periodos) {
         LocalDate fimAnterior = null;
         for (int i = 0; i < periodos.size(); i++) {
             var periodo = periodos.get(i);

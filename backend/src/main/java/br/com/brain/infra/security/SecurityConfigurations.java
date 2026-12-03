@@ -215,6 +215,12 @@ public class SecurityConfigurations {
                             req.requestMatchers("/anos-letivos/**")
                                     .hasAnyRole("DIRETOR", "ADMIN");
 
+                            // Planilha de implantacao - acima do permitAll. Cria
+                            // turmas, grade e logins de professor de uma vez: e
+                            // decisao de direcao, como o calendario acima.
+                            req.requestMatchers("/implantacao/**")
+                                    .hasAnyRole("DIRETOR", "ADMIN");
+
                             // Escola de quem esta logado - acima do permitAll. Todo
                             // mundo logado le (o nome, a cor e a logomarca valem
                             // para o sistema inteiro); alterar e da tela Escola,

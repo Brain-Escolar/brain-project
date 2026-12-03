@@ -1,6 +1,8 @@
 export interface RequestOptions<TParams = Record<string, unknown>> {
   params?: TParams;
   headers?: Record<string, string>;
+  /** "blob" para baixar arquivo (ex.: a planilha de implantação). Padrão: JSON. */
+  responseType?: "json" | "blob";
 }
 
 export interface HttpClient {

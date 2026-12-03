@@ -44,6 +44,7 @@ import { ContratoApi } from "./domains/contrato";
 import { FinanceiroApi } from "./domains/financeiro";
 import { AnoLetivoApi } from "./domains/ano-letivo";
 import { DadosPessoaisApi } from "./domains/dados-pessoais";
+import { ImplantacaoApi } from "./domains/implantacao";
 
 export const alunoApi = new AlunoApi();
 export const orientacaoApi = new OrientacaoApi();
@@ -91,3 +92,4 @@ export const contratoApi = new ContratoApi();
 export const financeiroApi = new FinanceiroApi();
 export const anoLetivoApi = new AnoLetivoApi();
 export const dadosPessoaisApi = new DadosPessoaisApi();
+export const implantacaoApi = new ImplantacaoApi();

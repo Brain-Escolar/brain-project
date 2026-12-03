@@ -26,6 +26,10 @@ public interface ProfessorRepository extends JpaRepository<Professor, Long> {
 
     Optional<Professor> findByDadosPessoaisIdAndAtivoTrue(Long dadosPessoaisId);
 
+    /** Todos, ativos e inativos, com a pessoa e o grupo carregados (planilha de implantação). */
+    @Query("SELECT p FROM Professor p JOIN FETCH p.dadosPessoais LEFT JOIN FETCH p.grupoDisciplina")
+    List<Professor> findAllComDadosPessoais();
+
     /**
      * Professor que vai receber uma atribuicao nova (aula, avaliacao, evento,
      * tarefa). Desligado nao recebe: ele nao entra mais no sistema para dar

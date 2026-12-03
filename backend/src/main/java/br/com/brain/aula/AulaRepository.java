@@ -101,6 +101,21 @@ public interface AulaRepository extends JpaRepository<Aula, Long> {
             """)
     List<Aula> findGradeDoAnoLetivo(@Param("anoLetivo") int anoLetivo);
 
+    /**
+     * Toda a grade do ano, inclusive a aula ainda sem professor (que
+     * {@link #findGradeDoAnoLetivo} deixa de fora). Usada pela planilha de
+     * implantação, que precisa reconhecer cada tempo já ocupado da turma.
+     */
+    @Query("""
+            SELECT au FROM Aula au
+            JOIN FETCH au.turma t JOIN FETCH t.serie JOIN FETCH t.unidade
+            JOIN FETCH au.disciplina
+            JOIN FETCH au.horario
+            LEFT JOIN FETCH au.professor p LEFT JOIN FETCH p.dadosPessoais
+            WHERE t.anoLetivo = :anoLetivo
+            """)
+    List<Aula> findTodasDoAnoLetivo(@Param("anoLetivo") int anoLetivo);
+
     /** Grade de um professor no ano letivo, com turma, disciplina e horário carregados. */
     @Query("""
             SELECT au FROM Aula au

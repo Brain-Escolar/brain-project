@@ -82,6 +82,7 @@ export enum RouteLabelsEnum {
   CALENDARIO_ACADEMICO = "Calendário acadêmico",
   ACOMPANHAMENTO_PROFESSOR = "Acompanhamento do professor",
   ANO_LETIVO = "Ano letivo",
+  IMPLANTACAO = "Implantação",
   AVALIACOES = "Avaliações",
   CONTRACHEQUE = "Contracheque e declarações",
   MATERIAIS_COMPLEMENTARES = "Materiais complementares",

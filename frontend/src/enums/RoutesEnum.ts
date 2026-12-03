@@ -90,6 +90,7 @@ export enum RoutesEnum {
   GESTAO_PROFESSORES = "/gestao-escolar/professores",
   GESTAO_PROFESSOR_DETALHE = "/gestao-escolar/professores/detalhe",
   GESTAO_ANO_LETIVO = "/gestao-escolar/ano-letivo",
+  GESTAO_IMPLANTACAO = "/gestao-escolar/implantacao",
   AVALIACOES = "/avaliacoes",
   DIARIO = "/diario",
   CONTRACHEQUE = "/contracheque",

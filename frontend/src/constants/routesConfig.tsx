@@ -38,6 +38,7 @@ import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import CorporateFareOutlinedIcon from "@mui/icons-material/CorporateFareOutlined";
 import EventRepeatOutlinedIcon from "@mui/icons-material/EventRepeatOutlined";
 import DateRangeOutlinedIcon from "@mui/icons-material/DateRangeOutlined";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import BlockIcon from "@mui/icons-material/Block";
@@ -781,6 +782,15 @@ export const ROUTES: RouteConfig[] = [
     roles: [UserRoleEnum.DIRETOR],
     moduleMenu: RoutesModuleEnum.GESTAO_ESCOLAR,
     caption: "Calendário, bimestres e virada de ano",
+  },
+  {
+    text: RouteLabelsEnum.IMPLANTACAO,
+    icon: <UploadFileOutlinedIcon fontSize="small" />,
+    router: RoutesEnum.GESTAO_IMPLANTACAO,
+    isShowMenu: true,
+    roles: [UserRoleEnum.DIRETOR],
+    moduleMenu: RoutesModuleEnum.GESTAO_ESCOLAR,
+    caption: "Cadastro da estrutura por planilha",
   },
   {
     text: RouteLabelsEnum.ACOMPANHAMENTO_PROFESSOR,
