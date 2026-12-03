@@ -11,22 +11,53 @@ import { AnoLetivoProvider } from "@/contexts/AnoLetivoContext";
 import AvisoAnoLetivo from "@/components/seletorAnoLetivo/AvisoAnoLetivo";
 import SincronizaEscola from "@/components/escolaAtual/SincronizaEscola";
 import * as S from "./styles";
-import { Container } from "@mui/material";
+import { Box, Container } from "@mui/material";
+import { MenuLateral } from "@/components/menuLateral/MenuLateral";
+import { MenuLateralProvider } from "@/contexts/MenuLateralContext";
 
 function PrivateLayoutContent({ children }: { children: React.ReactNode }) {
-
   return (
-    <S.Container>
-      <SincronizaEscola />
-      <AppBar />
-      <S.Content>
-        <Container maxWidth="lg" sx={{ py: 2 }}>
-          <Breadcrumbs />
-          <AvisoAnoLetivo />
-          <GuardaDeTela>{children}</GuardaDeTela>
-        </Container>
-      </S.Content>
-    </S.Container>
+    <MenuLateralProvider>
+      <S.Container>
+        <SincronizaEscola />
+        <AppBar />
+        {/*
+          Topo e menu lateral formam uma moldura única (fundo "paper", sem linha
+          entre eles); a página fica numa folha de cantos arredondados ao lado.
+          No celular não há rail: a folha ocupa a largura toda.
+        */}
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            mt: "4rem",
+            display: "flex",
+            bgcolor: "background.paper",
+          }}
+        >
+          <MenuLateral />
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              overflowY: "auto",
+              scrollbarGutter: "stable",
+              bgcolor: "background.default",
+              borderTop: { md: "1px solid" },
+              borderLeft: { md: "1px solid" },
+              borderColor: { md: "divider" },
+              borderTopLeftRadius: { md: 20 },
+            }}
+          >
+            <Container maxWidth="lg" sx={{ py: 2 }}>
+              <Breadcrumbs />
+              <AvisoAnoLetivo />
+              <GuardaDeTela>{children}</GuardaDeTela>
+            </Container>
+          </Box>
+        </Box>
+      </S.Container>
+    </MenuLateralProvider>
   );
 }
 
