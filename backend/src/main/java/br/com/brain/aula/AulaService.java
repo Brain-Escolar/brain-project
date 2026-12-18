@@ -8,6 +8,10 @@ import br.com.brain.horario.Horario;
 import br.com.brain.professor.ProfessorRepository;
 import br.com.brain.turma.Turma;
 import br.com.brain.aula.dto.AtualizacaoAulaDto;
+import br.com.brain.aula.dto.GradeHorariaTurmaDto;
+import br.com.brain.enums.TipoHorario;
+import br.com.brain.horario.HorarioRepository;
+import br.com.brain.disciplina.DisciplinaRepository;
 import br.com.brain.aula.dto.CadastroAulaDto;
 import br.com.brain.aula.dto.ListagemAulaAlunoDto;
 import br.com.brain.aula.dto.ListagemAulaDto;
@@ -36,6 +40,8 @@ public class AulaService {
 
     private final AulaRepository repository;
     private final ProfessorRepository professorRepository;
+    private final HorarioRepository horarioRepository;
+    private final DisciplinaRepository disciplinaRepository;
 
 
     private final MatriculaRepository matriculaRepository;
@@ -47,9 +53,9 @@ public class AulaService {
     @Transactional
     public Aula cadastrarAula(CadastroAulaDto dados) {
 
-        Disciplina disciplina = em.getReference(Disciplina.class, dados.disciplinaId());
-        Horario horario = em.getReference(Horario.class, dados.horarioId());
-        Turma turma = em.getReference(Turma.class, dados.turmaId());
+        Disciplina disciplina = exigir(Disciplina.class, dados.disciplinaId(), "Disciplina");
+        Horario horario = exigir(Horario.class, dados.horarioId(), "Horário");
+        Turma turma = exigir(Turma.class, dados.turmaId(), "Turma");
         var aula = new Aula();
         aula.setDisciplina(disciplina);
         aula.setHorario(horario);
@@ -58,6 +64,7 @@ public class AulaService {
         if (dados.professorId() != null) {
             aula.setProfessor(professorRepository.exigirAtivo(dados.professorId()));
         }
+        validarTempo(aula);
         repository.save(aula);
 
         return aula;
@@ -73,33 +80,145 @@ public class AulaService {
                 .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Aula", id));
 
         if (dados.disciplinaId() != null) {
-            Disciplina disciplina = em.getReference(Disciplina.class, dados.disciplinaId());
-            aula.setDisciplina(disciplina);
+            aula.setDisciplina(exigir(Disciplina.class, dados.disciplinaId(), "Disciplina"));
         }
         if (dados.professorId() != null) {
             aula.setProfessor(professorRepository.exigirAtivoSeMudou(dados.professorId(), aula.getProfessor()));
         }
         if (dados.horarioId() != null) {
-            Horario horario = em.getReference(Horario.class, dados.horarioId());
-            aula.setHorario(horario);
+            aula.setHorario(exigir(Horario.class, dados.horarioId(), "Horário"));
         }
         if (dados.diaSemana() != null) {
             aula.setDiaSemana(dados.diaSemana());
         }
         if (dados.turmaId() != null) {
-            Turma turma = em.getReference(Turma.class, dados.turmaId());
-            aula.setTurma(turma);
+            aula.setTurma(exigir(Turma.class, dados.turmaId(), "Turma"));
+        }
+        if (Boolean.TRUE.equals(dados.semProfessor())) {
+            aula.setProfessor(null);
         }
 
+        validarTempo(aula);
         repository.save(aula);
 
         return aula;
     }
 
+    /**
+     * Tira a aula da grade. Aula com diário lançado (chamada, anotação,
+     * conteúdo ou tarefa) fica: apagar levaria o histórico junto. Para ela,
+     * troque a disciplina ou o professor.
+     */
     @Transactional
     public void excluir(Long id) {
-        var aula = repository.findById(id).get();
+        var aula = repository.findById(id)
+                .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Aula", id));
+        if (repository.contarLancamentos(id) > 0) {
+            throw ErrosSistema.OperacaoInvalidaException.com("Esta aula já tem diário lançado (chamada, conteúdo, "
+                    + "anotação ou tarefa) e não pode ser excluída. Troque a disciplina ou o professor dela.");
+        }
         repository.delete(aula);
+    }
+
+    // ------------------------------------------------------------ grade horária
+
+    public GradeHorariaTurmaDto gradeDaTurma(Long turmaId) {
+        var turma = exigir(Turma.class, turmaId, "Turma");
+        var serie = turma.getSerie();
+        var segmento = serie == null ? null : serie.getSegmento();
+        List<Horario> horarios = segmento == null || turma.getTurno() == null
+                ? List.of()
+                : horarioRepository.findBySegmentoIdAndTurnoOrderByHorarioInicioAsc(segmento.getId(), turma.getTurno());
+        var aulas = repository.findGradeDaTurma(turmaId).stream()
+                .sorted(Comparator.comparing(Aula::getDiaSemana)
+                        .thenComparing(a -> a.getHorario().getHorarioInicio()))
+                .map(a -> new GradeHorariaTurmaDto.AulaDaGrade(
+                        a.getId(),
+                        a.getDiaSemana().name(),
+                        a.getHorario().getId(),
+                        a.getHorario().getNome(),
+                        a.getHorario().getHorarioInicio().toString(),
+                        a.getHorario().getHorarioFim().toString(),
+                        a.getDisciplina().getId(),
+                        a.getDisciplina().getNome(),
+                        a.getProfessor() == null ? null : a.getProfessor().getId(),
+                        a.getProfessor() == null ? null : a.getProfessor().getDadosPessoais().getNome()))
+                .toList();
+        return new GradeHorariaTurmaDto(
+                turma.getId(),
+                turma.getNome(),
+                turma.getAnoLetivo(),
+                serie == null ? null : serie.getId(),
+                serie == null ? null : serie.getNome(),
+                turma.getUnidade() == null ? null : turma.getUnidade().getNome(),
+                turma.getTurno() == null ? null : turma.getTurno().name(),
+                segmento == null ? null : segmento.getId(),
+                segmento == null ? null : segmento.getNome(),
+                horarios.stream()
+                        .map(h -> new GradeHorariaTurmaDto.HorarioDaGrade(h.getId(), h.getNome(),
+                                h.getHorarioInicio().toString(), h.getHorarioFim().toString(), h.getTipo().name()))
+                        .toList(),
+                aulas,
+                serie == null ? List.of() : disciplinaRepository.findBySerieIdOrderByNomeAsc(serie.getId()).stream()
+                        .map(d -> new GradeHorariaTurmaDto.DisciplinaDaSerie(d.getId(), d.getNome()))
+                        .toList());
+    }
+
+    /**
+     * Regras de um tempo da grade, no cadastro e na edição: o horário recebe
+     * aula e é do segmento e turno da turma, o tempo está livre, a disciplina
+     * é da série da turma e o professor não está em outra turma na mesma hora.
+     */
+    private void validarTempo(Aula aula) {
+        var turma = aula.getTurma();
+        var horario = aula.getHorario();
+        if (horario.getTipo() == TipoHorario.INTERVALO) {
+            throw ErrosSistema.OperacaoInvalidaException.com(
+                    "O horário " + horario.getNome() + " é um intervalo e não recebe aula.");
+        }
+        var segmentoDaTurma = turma.getSerie() == null ? null : turma.getSerie().getSegmento();
+        // Horário antigo, sem segmento ou turno, ainda é aceito: a escola o classifica depois.
+        if (horario.getSegmento() != null && segmentoDaTurma != null
+                && !horario.getSegmento().getId().equals(segmentoDaTurma.getId())) {
+            throw ErrosSistema.OperacaoInvalidaException.com("O horário " + horario.getNome() + " é do segmento "
+                    + horario.getSegmento().getNome() + ", e a turma é de " + segmentoDaTurma.getNome() + ".");
+        }
+        if (horario.getTurno() != null && turma.getTurno() != null && horario.getTurno() != turma.getTurno()) {
+            throw ErrosSistema.OperacaoInvalidaException.com("O horário " + horario.getNome() + " é do turno "
+                    + horario.getTurno().getTipo() + ", e a turma é do " + turma.getTurno().getTipo() + ".");
+        }
+        var disciplina = aula.getDisciplina();
+        if (disciplina.getSerie() != null && turma.getSerie() != null
+                && !disciplina.getSerie().getId().equals(turma.getSerie().getId())) {
+            throw ErrosSistema.OperacaoInvalidaException.com("A disciplina " + disciplina.getNome() + " é da série "
+                    + disciplina.getSerie().getNome() + ", e a turma é do " + turma.getSerie().getNome() + ".");
+        }
+        long ignorar = aula.getId() == null ? -1L : aula.getId();
+        if (repository.existeOutraNoTempo(turma.getId(), aula.getDiaSemana(), horario.getId(), ignorar)) {
+            throw ErrosSistema.OperacaoInvalidaException.com("A turma já tem aula neste dia e horário.");
+        }
+        var professor = aula.getProfessor();
+        if (professor == null) {
+            return;
+        }
+        var choques = repository.findChoquesDoProfessor(professor.getId(), turma.getAnoLetivo(),
+                aula.getDiaSemana(), horario.getHorarioInicio(), horario.getHorarioFim(), ignorar);
+        if (!choques.isEmpty()) {
+            var outra = choques.get(0);
+            var outraTurma = outra.getTurma();
+            throw ErrosSistema.OperacaoInvalidaException.com(professor.getDadosPessoais().getNome()
+                    + " já tem aula na turma " + (outraTurma.getSerie() == null ? "" : outraTurma.getSerie().getNome() + " ")
+                    + outraTurma.getNome() + " das " + outra.getHorario().getHorarioInicio() + " às "
+                    + outra.getHorario().getHorarioFim() + " neste dia.");
+        }
+    }
+
+    private <T> T exigir(Class<T> tipo, Long id, String nome) {
+        var entidade = em.find(tipo, id);
+        if (entidade == null) {
+            throw ErrosSistema.RecursoNaoEncontradoException.para(nome, id);
+        }
+        return entidade;
     }
 
     public Aula detalhar(Long id) {

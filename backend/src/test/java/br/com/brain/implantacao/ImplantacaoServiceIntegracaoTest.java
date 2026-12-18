@@ -87,6 +87,9 @@ class ImplantacaoServiceIntegracaoTest {
         assertThat(turmasDoTeste()).extracting(t -> t.getNome() + "/" + t.getTurno())
                 .containsExactlyInAnyOrder("A/MATUTINO", "A/VESPERTINO");
         assertThat(aulasDoTeste()).hasSize(3);
+        // Cada turma usa os horários do segmento da série dela no turno dela.
+        assertThat(aulasDoTeste()).extracting(a -> a.getTurma().getTurno() + "/" + a.getHorario().getHorarioInicio())
+                .containsExactlyInAnyOrder("MATUTINO/07:00", "MATUTINO/07:50", "VESPERTINO/13:50");
         assertThat(periodoLetivoRepository.findByAnoLetivoOrderBySequenciaAsc(ANO))
                 .extracting(p -> p.getNome()).containsExactly("1º Semestre", "2º Semestre");
 
@@ -207,19 +210,24 @@ class ImplantacaoServiceIntegracaoTest {
     private PlanilhaDeTeste planilhaCompleta(int ano) throws IOException {
         var serie6 = "6º Ano " + sufixo;
         var serie7 = "7º Ano " + sufixo;
+        var segmento = "Fundamental II " + sufixo;
         return PlanilhaDeTeste.vazia(ano)
                 .preencher("Ano letivo", 1, String.valueOf(ano))
                 .preencher("Períodos", 1, "1º Semestre", "01/02/" + ano, "30/06/" + ano)
                 .preencher("Períodos", 2, "2º Semestre", "01/08/" + ano, "15/12/" + ano)
                 .preencher("Unidades", 1, unidade())
-                .preencher("Séries", 1, serie6)
-                .preencher("Séries", 2, serie7)
+                .preencher("Segmentos", 1, segmento)
+                .preencher("Séries", 1, serie6, segmento)
+                .preencher("Séries", 2, serie7, segmento)
                 .preencher("Grupos de disciplinas", 1, "Exatas " + sufixo, "Exatas")
                 .preencher("Disciplinas", 1, serie6, "Matemática", "200", "Exatas " + sufixo)
                 .preencher("Disciplinas", 2, serie6, "Ciências", "120", "Exatas " + sufixo)
                 .preencher("Disciplinas", 3, serie7, "Matemática", "200", "Exatas " + sufixo)
-                .preencher("Horários", 1, "1º tempo " + sufixo, "07:00", "07:50")
-                .preencher("Horários", 2, "2º tempo " + sufixo, "07:50", "08:40")
+                .preencher("Horários", 1, segmento, "Matutino", "1º tempo " + sufixo, "07:00", "07:50")
+                .preencher("Horários", 2, segmento, "Matutino", "2º tempo " + sufixo, "07:50", "08:40")
+                .preencher("Horários", 3, segmento, "Matutino", "Recreio " + sufixo, "08:40", "09:00", "Intervalo")
+                .preencher("Horários", 4, segmento, "Vespertino", "1º tempo " + sufixo, "13:00", "13:50")
+                .preencher("Horários", 5, segmento, "Vespertino", "2º tempo " + sufixo, "13:50", "14:40")
                 .preencher("Turmas", 1, unidade(), serie6, "A", "Matutino", "Sala 1", "30")
                 .preencher("Turmas", 2, unidade(), serie7, "A", "Vespertino", "", "28")
                 .preencher("Professores", 1, "Ana Prado " + sufixo, cpfAna, "ana." + sufixo + "@escola.com",

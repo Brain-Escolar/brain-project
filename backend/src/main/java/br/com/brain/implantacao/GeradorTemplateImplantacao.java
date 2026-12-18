@@ -8,11 +8,13 @@ import static br.com.brain.implantacao.PlanilhaImplantacao.HORARIOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.MAX_LINHAS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PERIODOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PROFESSORES;
+import static br.com.brain.implantacao.PlanilhaImplantacao.SEGMENTOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.SERIES;
 import static br.com.brain.implantacao.PlanilhaImplantacao.TURMAS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.UNIDADES;
 
 import br.com.brain.aula.Aula;
+import br.com.brain.horario.Horario;
 import br.com.brain.implantacao.PlanilhaImplantacao.Aba;
 import br.com.brain.professor.Professor;
 import java.io.ByteArrayOutputStream;
@@ -103,7 +105,8 @@ final class GeradorTemplateImplantacao {
         anoLetivo(atual);
         periodos(atual);
         nomesSimples(UNIDADES, atual.unidades.values().stream().map(u -> u.getNome()).toList());
-        nomesSimples(SERIES, atual.series.values().stream().map(s -> s.getNome()).toList());
+        nomesSimples(SEGMENTOS, atual.segmentos.values().stream().map(s -> s.getNome()).toList());
+        series(atual);
         grupos(atual);
         disciplinas(atual);
         horarios(atual);
@@ -147,6 +150,9 @@ final class GeradorTemplateImplantacao {
                 + "Nome, e-mail e outros dados pessoais são alterados na tela do professor.", estiloParagrafo);
         r = linha(folha, r, "• Na grade, cada turma tem uma aula por dia e horário: reenviar a mesma turma, dia e "
                 + "horário troca a disciplina e o professor daquela aula.", estiloParagrafo);
+        r = linha(folha, r, "• Os horários são de um segmento num turno. Na grade, o horário é procurado entre os "
+                + "do segmento da série da turma, no turno da turma: o \"1º tempo\" do Fundamental II da manhã "
+                + "e o do Médio da tarde são horários diferentes.", estiloParagrafo);
         r++;
         r = linha(folha, r, "Abas", estiloTitulo);
         for (var aba : PlanilhaImplantacao.ABAS) {
@@ -154,7 +160,9 @@ final class GeradorTemplateImplantacao {
         }
         r++;
         r = linha(folha, r, "Exemplo de preenchimento", estiloTitulo);
-        r = linha(folha, r, "Séries: 6º Ano · Disciplinas: 6º Ano | Matemática | 200 | Exatas · "
+        r = linha(folha, r, "Segmentos: Ensino Fundamental II · Séries: 6º Ano | Ensino Fundamental II · "
+                + "Horários: Ensino Fundamental II | Matutino | 1º tempo | 07:00 | 07:50 · "
+                + "Disciplinas: 6º Ano | Matemática | 200 | Exatas · "
                 + "Turmas: Unidade Centro | 6º Ano | A | Matutino | Sala 3 | 30 · "
                 + "Grade: 6º Ano A - Unidade Centro | Segunda-feira | 1º tempo | Matemática | Maria Souza",
                 estiloParagrafo);
@@ -262,6 +270,18 @@ final class GeradorTemplateImplantacao {
         nomes.stream().sorted(String.CASE_INSENSITIVE_ORDER).forEach(nome -> texto(nova(folha), aba, "Nome", nome));
     }
 
+    private void series(CadastroAtual atual) {
+        var folha = aba(SERIES);
+        validarPorLista(folha, SERIES, "Segmento", "lista_segmentos", false);
+        atual.series.values().stream()
+                .sorted(Comparator.comparing(s -> s.getNome(), String.CASE_INSENSITIVE_ORDER))
+                .forEach(serie -> {
+                    var row = nova(folha);
+                    texto(row, SERIES, "Nome", serie.getNome());
+                    texto(row, SERIES, "Segmento", serie.getSegmento() == null ? null : serie.getSegmento().getNome());
+                });
+    }
+
     private void grupos(CadastroAtual atual) {
         var folha = aba(GRUPOS);
         atual.grupos.values().stream()
@@ -294,10 +314,19 @@ final class GeradorTemplateImplantacao {
         var folha = aba(HORARIOS);
         estiloColuna(folha, HORARIOS, "Início", estiloHora);
         estiloColuna(folha, HORARIOS, "Fim", estiloHora);
+        validarPorLista(folha, HORARIOS, "Segmento", "lista_segmentos", false);
+        validarPorValores(folha, HORARIOS, "Turno", PlanilhaImplantacao.rotulosTurnos());
+        validarPorValores(folha, HORARIOS, "Tipo", PlanilhaImplantacao.rotulosTiposHorario());
+        folha.setColumnWidth(HORARIOS.indice("Segmento"), 26 * 256);
         atual.horarios.values().stream()
-                .sorted(Comparator.comparing(h -> h.getHorarioInicio(), Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(Comparator.comparing((Horario h) -> h.getSegmento().getNome(), String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Horario::getTurno)
+                        .thenComparing(Horario::getHorarioInicio, Comparator.nullsLast(Comparator.naturalOrder())))
                 .forEach(horario -> {
                     var row = nova(folha);
+                    texto(row, HORARIOS, "Segmento", horario.getSegmento().getNome());
+                    texto(row, HORARIOS, "Turno", horario.getTurno().getTipo());
+                    texto(row, HORARIOS, "Tipo", horario.getTipo() == null ? null : horario.getTipo().getDescricao());
                     texto(row, HORARIOS, "Nome", horario.getNome());
                     hora(row, HORARIOS, "Início", horario.getHorarioInicio());
                     hora(row, HORARIOS, "Fim", horario.getHorarioFim());
@@ -397,6 +426,7 @@ final class GeradorTemplateImplantacao {
 
     private void listasNomeadas() {
         nomear("lista_unidades", UNIDADES, "Nome");
+        nomear("lista_segmentos", SEGMENTOS, "Nome");
         nomear("lista_series", SERIES, "Nome");
         nomear("lista_grupos", GRUPOS, "Nome");
         nomear("lista_disciplinas", DISCIPLINAS, "Disciplina");

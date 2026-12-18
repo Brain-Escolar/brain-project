@@ -18,6 +18,9 @@ export const horarioSchema = z
       .string()
       .min(1, "Horário de fim é obrigatório")
       .regex(timeRegex, "Formato inválido. Use HH:mm (ex: 09:00)"),
+    segmentoId: z.string().min(1, "Segmento é obrigatório"),
+    turno: z.string().min(1, "Turno é obrigatório"),
+    tipo: z.string().min(1, "Tipo é obrigatório"),
   })
   .refine(
     (data) => {
@@ -40,4 +43,7 @@ export const horarioDefaultValues: HorarioFormData = {
   nome: "",
   horarioInicio: "",
   horarioFim: "",
+  segmentoId: "",
+  turno: "",
+  tipo: "AULA",
 };

@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import br.com.brain.enums.Turno;
 import br.com.brain.horario.dto.AtualizacaoHorarioDto;
 import br.com.brain.horario.dto.CadastroHorarioDto;
 import br.com.brain.horario.dto.ListagemHorarioDto;
@@ -31,8 +32,10 @@ public class HorarioController {
 
     @GetMapping
     public ResponseEntity<Page<ListagemHorarioDto>> listar(
+            @RequestParam(required = false) Long segmentoId,
+            @RequestParam(required = false) Turno turno,
             @PageableDefault(size = 10, sort = { "horarioInicio" }) Pageable paginacao) {
-        var page = service.listar(paginacao);
+        var page = service.listar(segmentoId, turno, paginacao);
         return ResponseEntity.ok(page);
     }
 

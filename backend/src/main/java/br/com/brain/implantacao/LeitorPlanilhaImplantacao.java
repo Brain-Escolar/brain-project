@@ -7,10 +7,12 @@ import static br.com.brain.implantacao.PlanilhaImplantacao.GRUPOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.HORARIOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PERIODOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PROFESSORES;
+import static br.com.brain.implantacao.PlanilhaImplantacao.SEGMENTOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.SERIES;
 import static br.com.brain.implantacao.PlanilhaImplantacao.TURMAS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.UNIDADES;
 
+import br.com.brain.enums.TipoHorario;
 import br.com.brain.enums.Turno;
 import br.com.brain.implantacao.DadosImplantacao.AnoLetivoLinha;
 import br.com.brain.implantacao.DadosImplantacao.AulaLinha;
@@ -19,6 +21,7 @@ import br.com.brain.implantacao.DadosImplantacao.GrupoLinha;
 import br.com.brain.implantacao.DadosImplantacao.HorarioLinha;
 import br.com.brain.implantacao.DadosImplantacao.PeriodoLinha;
 import br.com.brain.implantacao.DadosImplantacao.ProfessorLinha;
+import br.com.brain.implantacao.DadosImplantacao.SegmentoLinha;
 import br.com.brain.implantacao.DadosImplantacao.SerieLinha;
 import br.com.brain.implantacao.DadosImplantacao.TurmaLinha;
 import br.com.brain.implantacao.DadosImplantacao.UnidadeLinha;
@@ -95,12 +98,14 @@ final class LeitorPlanilhaImplantacao {
                 lerAba(planilha, PERIODOS, l -> new PeriodoLinha(l.numero,
                         l.texto("Nome"), l.data("Início"), l.data("Fim"))),
                 lerAba(planilha, UNIDADES, l -> new UnidadeLinha(l.numero, l.texto("Nome"))),
-                lerAba(planilha, SERIES, l -> new SerieLinha(l.numero, l.texto("Nome"))),
+                lerAba(planilha, SEGMENTOS, l -> new SegmentoLinha(l.numero, l.texto("Nome"))),
+                lerAba(planilha, SERIES, l -> new SerieLinha(l.numero, l.texto("Nome"), l.texto("Segmento"))),
                 lerAba(planilha, GRUPOS, l -> new GrupoLinha(l.numero, l.texto("Nome"), l.texto("Área"))),
                 lerAba(planilha, DISCIPLINAS, l -> new DisciplinaLinha(l.numero,
                         l.texto("Série"), l.texto("Disciplina"), l.inteiro("Carga horária"), l.texto("Grupo"))),
                 lerAba(planilha, HORARIOS, l -> new HorarioLinha(l.numero,
-                        l.texto("Nome"), l.hora("Início"), l.hora("Fim"))),
+                        l.texto("Segmento"), l.turno("Turno"), l.texto("Nome"), l.hora("Início"), l.hora("Fim"),
+                        l.tipoHorario("Tipo"))),
                 lerAba(planilha, TURMAS, l -> new TurmaLinha(l.numero,
                         l.texto("Unidade"), l.texto("Série"), l.texto("Turma"), l.turno("Turno"),
                         l.texto("Sala"), l.inteiro("Vagas"))),
@@ -317,6 +322,19 @@ final class LeitorPlanilhaImplantacao {
                 invalido(coluna, "um turno (" + String.join(", ", PlanilhaImplantacao.rotulosTurnos()) + ")");
             }
             return turno;
+        }
+
+        TipoHorario tipoHorario(String coluna) {
+            var texto = texto(coluna);
+            if (texto == null) {
+                return null;
+            }
+            var tipo = PlanilhaImplantacao.tipoHorarioDe(texto);
+            if (tipo == null) {
+                invalido(coluna, "um tipo de horário (" + String.join(", ", PlanilhaImplantacao.rotulosTiposHorario())
+                        + ")");
+            }
+            return tipo;
         }
 
         DayOfWeek dia(String coluna) {

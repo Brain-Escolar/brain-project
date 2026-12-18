@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import br.com.brain.aluno.dto.ListagemAlunoDto;
+import br.com.brain.aula.AulaService;
+import br.com.brain.aula.dto.GradeHorariaTurmaDto;
 import br.com.brain.turma.dto.AtualizacaoTurmaDto;
 import br.com.brain.turma.dto.CadastroTurmaDto;
 import br.com.brain.turma.dto.ListagemTurmaDto;
@@ -24,6 +26,7 @@ import jakarta.validation.Valid;
 public class TurmaController {
 
     private final TurmaService service;
+    private final AulaService aulaService;
 
     @PostMapping
     public ResponseEntity<ListagemTurmaDto> cadastrar(
@@ -58,6 +61,12 @@ public class TurmaController {
     public ResponseEntity<ListagemTurmaDto> detalhar(@PathVariable("id") Long id) {
         var turma = service.detalhar(id);
         return ResponseEntity.ok(service.toListagemDto(turma));
+    }
+
+    /** A grade semanal da turma: horários do segmento e turno dela, com as aulas já marcadas. */
+    @GetMapping("/{id}/grade-horaria")
+    public ResponseEntity<GradeHorariaTurmaDto> gradeHoraria(@PathVariable Long id) {
+        return ResponseEntity.ok(aulaService.gradeDaTurma(id));
     }
 
     @GetMapping("/{id}/alunos")

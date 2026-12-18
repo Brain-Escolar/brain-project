@@ -1,5 +1,6 @@
 package br.com.brain.implantacao;
 
+import br.com.brain.enums.TipoHorario;
 import br.com.brain.enums.Turno;
 import java.time.DayOfWeek;
 import java.util.Arrays;
@@ -68,9 +69,15 @@ final class PlanilhaImplantacao {
             "As unidades (sedes) da escola. Com uma sede só, uma linha basta.",
             List.of(obrigatoria("Nome", "Ex.: Unidade Centro")));
 
+    static final Aba SEGMENTOS = new Aba("Segmentos",
+            "Os segmentos de ensino: Educação Infantil, Ensino Fundamental I, Ensino Médio...",
+            List.of(obrigatoria("Nome", "Ex.: Ensino Fundamental II")));
+
     static final Aba SERIES = new Aba("Séries",
-            "As séries/anos oferecidos.",
-            List.of(obrigatoria("Nome", "Ex.: 6º Ano")));
+            "As séries/anos oferecidos, cada uma no seu segmento.",
+            List.of(
+                    obrigatoria("Nome", "Ex.: 6º Ano"),
+                    obrigatoria("Segmento", "Escolha na lista (vem da aba Segmentos)")));
 
     static final Aba GRUPOS = new Aba("Grupos de disciplinas",
             "Agrupam disciplinas e professores (áreas do conhecimento).",
@@ -87,11 +94,14 @@ final class PlanilhaImplantacao {
                     obrigatoria("Grupo", "Escolha na lista (vem da aba Grupos de disciplinas)")));
 
     static final Aba HORARIOS = new Aba("Horários",
-            "Os tempos de aula do dia, usados na grade.",
+            "Os tempos do dia de cada segmento em cada turno: são as linhas da grade das turmas.",
             List.of(
-                    obrigatoria("Nome", "Ex.: 1º tempo"),
+                    obrigatoria("Segmento", "Escolha na lista (vem da aba Segmentos)"),
+                    obrigatoria("Turno", "Escolha na lista"),
+                    obrigatoria("Nome", "Ex.: 1º tempo. Não repita o nome no mesmo segmento e turno."),
                     obrigatoria("Início", "Hora no formato hh:mm. Ex.: 07:00"),
-                    obrigatoria("Fim", "Hora no formato hh:mm. Ex.: 07:50")));
+                    obrigatoria("Fim", "Hora no formato hh:mm. Ex.: 07:50"),
+                    opcional("Tipo", "Aula ou Intervalo (recreio). Em branco: Aula.")));
 
     static final Aba TURMAS = new Aba("Turmas",
             "As turmas do ano. A coluna Identificação é calculada e é o que a aba Grade usa.",
@@ -119,12 +129,12 @@ final class PlanilhaImplantacao {
             List.of(
                     obrigatoria("Turma", "Escolha na lista (vem da coluna Identificação da aba Turmas)"),
                     obrigatoria("Dia da semana", "Escolha na lista"),
-                    obrigatoria("Horário", "Escolha na lista (vem da aba Horários)"),
+                    obrigatoria("Horário", "Nome do horário na aba Horários, do segmento e turno da turma"),
                     obrigatoria("Disciplina", "Precisa existir para a série da turma"),
                     opcional("Professor", "Nome ou CPF. Escolha na lista (vem da aba Professores)")));
 
     static final List<Aba> ABAS = List.of(
-            ANO_LETIVO, PERIODOS, UNIDADES, SERIES, GRUPOS, DISCIPLINAS, HORARIOS, TURMAS, PROFESSORES, GRADE);
+            ANO_LETIVO, PERIODOS, UNIDADES, SEGMENTOS, SERIES, GRUPOS, DISCIPLINAS, HORARIOS, TURMAS, PROFESSORES, GRADE);
 
     static final String ABA_INSTRUCOES = "Instruções";
 
@@ -157,6 +167,20 @@ final class PlanilhaImplantacao {
         for (var entrada : DIAS.entrySet()) {
             if (Chave.de(entrada.getValue()).startsWith(prefixo)) {
                 return entrada.getKey();
+            }
+        }
+        return null;
+    }
+
+    static List<String> rotulosTiposHorario() {
+        return Arrays.stream(TipoHorario.values()).map(TipoHorario::getDescricao).toList();
+    }
+
+    static TipoHorario tipoHorarioDe(String texto) {
+        var chave = Chave.de(texto);
+        for (var tipo : TipoHorario.values()) {
+            if (Chave.de(tipo.getDescricao()).equals(chave) || Chave.de(tipo.name()).equals(chave)) {
+                return tipo;
             }
         }
         return null;

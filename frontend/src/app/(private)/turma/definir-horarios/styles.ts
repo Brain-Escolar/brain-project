@@ -146,3 +146,21 @@ export const PageLayout = styled.div`
     grid-template-columns: 1fr;
   }
 `;
+
+/** Linha do intervalo (recreio): ocupa todos os dias e não recebe aula. */
+export const IntervaloRow = styled.div`
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: ${cssVarColor("textSecondary")};
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 6px,
+    ${cssVarColor("border")} 6px,
+    ${cssVarColor("border")} 7px
+  );
+`;

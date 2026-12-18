@@ -15,6 +15,7 @@ import br.com.brain.horario.Horario;
 import br.com.brain.implantacao.dto.ResultadoImplantacaoDto.Erro;
 import br.com.brain.implantacao.dto.ResultadoImplantacaoDto.ResumoAba;
 import br.com.brain.professor.Professor;
+import br.com.brain.segmento.Segmento;
 import br.com.brain.serie.Serie;
 import br.com.brain.turma.Turma;
 import br.com.brain.unidade.Unidade;
@@ -112,7 +113,7 @@ class PlanilhaImplantacaoTest {
             var planilha = templateVazio();
             preencher(planilha, "Ano letivo", 1, "2027", "0", "10", "5,5", "1");
             preencher(planilha, "Períodos", 1, "1º Bimestre", "01/02/2027", "2027-04-30");
-            preencher(planilha, "Horários", 1, "1º tempo", "7h", "7:50");
+            preencher(planilha, "Horários", 1, "Ensino Fundamental II", "Matutino", "1º tempo", "7h", "7:50");
             preencher(planilha, "Professores", 1, "Maria Souza", "529.982.247-25", "maria@escola.com");
 
             var leitura = ler(planilha);
@@ -226,8 +227,9 @@ class PlanilhaImplantacaoTest {
         void repetido() throws IOException {
             var planilha = templateVazio();
             preencher(planilha, "Ano letivo", 1, "2027");
-            preencher(planilha, "Séries", 1, "6º Ano");
-            preencher(planilha, "Séries", 2, " 6º  ANO ");
+            preencher(planilha, "Segmentos", 1, "Ensino Fundamental II");
+            preencher(planilha, "Séries", 1, "6º Ano", "Ensino Fundamental II");
+            preencher(planilha, "Séries", 2, " 6º  ANO ", "Ensino Fundamental II");
 
             var erros = validar(planilha, new CadastroAtual(ANO)).erros().lista();
 
@@ -334,6 +336,106 @@ class PlanilhaImplantacaoTest {
         }
 
         @Test
+        @DisplayName("o horário da grade é procurado no segmento e turno da turma")
+        void horarioDoSegmentoETurno() throws IOException {
+            var planilha = templateVazio();
+            preencherEscolaPequena(planilha);
+            // 7º A passa para a tarde, e o Fundamental II só tem horários de manhã.
+            preencher(planilha, "Turmas", 2, "Centro", "7º Ano", "A", "Vespertino", "Sala 2", "30");
+
+            var erros = validar(planilha, new CadastroAtual(ANO)).erros().lista();
+
+            assertThat(erros).singleElement().satisfies(e -> {
+                assertThat(e.aba()).isEqualTo("Grade horária");
+                assertThat(e.linha()).isEqualTo(4);
+                assertThat(e.mensagem()).contains("2º tempo", "Ensino Fundamental II – Vespertino");
+            });
+        }
+
+        @Test
+        @DisplayName("mesmo nome de horário em segmentos diferentes são horários diferentes")
+        void mesmoNomeEmOutroSegmento() throws IOException {
+            var planilha = templateVazio();
+            preencherEscolaPequena(planilha);
+            preencher(planilha, "Segmentos", 2, "Ensino Médio");
+            preencher(planilha, "Horários", 3, "Ensino Médio", "Matutino", "1º tempo", "07:30", "08:20");
+
+            var validacao = validar(planilha, new CadastroAtual(ANO));
+
+            assertThat(validacao.erros().lista()).isEmpty();
+            assertThat(validacao.resumo()).contains(new ResumoAba("Horários", 3, 0));
+        }
+
+        @Test
+        @DisplayName("intervalo aparece na grade mas não recebe aula")
+        void intervalo() throws IOException {
+            var planilha = templateVazio();
+            preencherEscolaPequena(planilha);
+            preencher(planilha, "Horários", 3, "Ensino Fundamental II", "Matutino", "Recreio", "08:40", "09:00",
+                    "Intervalo");
+            preencher(planilha, "Grade horária", 4, "6º Ano A - Centro", "Segunda-feira", "Recreio", "Matemática", "");
+
+            var erros = validar(planilha, new CadastroAtual(ANO)).erros().lista();
+
+            assertThat(erros).singleElement().satisfies(e -> {
+                assertThat(e.linha()).isEqualTo(5);
+                assertThat(e.mensagem()).contains("intervalo");
+            });
+        }
+
+        @Test
+        @DisplayName("horários do mesmo segmento e turno não se cruzam")
+        void horariosQueSeCruzam() throws IOException {
+            var planilha = templateVazio();
+            preencherEscolaPequena(planilha);
+            preencher(planilha, "Horários", 3, "Ensino Fundamental II", "Matutino", "Extra", "08:00", "08:30");
+
+            var erros = validar(planilha, new CadastroAtual(ANO)).erros().lista();
+
+            assertThat(erros).isNotEmpty().allSatisfy(e -> {
+                assertThat(e.aba()).isEqualTo("Horários");
+                assertThat(e.mensagem()).contains("Cruza com o horário");
+            });
+            assertThat(erros).extracting(Erro::linha).contains(4);
+        }
+
+        @Test
+        @DisplayName("professor em segmentos diferentes com horários que se cruzam")
+        void conflitoEntreSegmentos() throws IOException {
+            var planilha = templateVazio();
+            preencherEscolaPequena(planilha);
+            preencher(planilha, "Segmentos", 2, "Ensino Médio");
+            preencher(planilha, "Séries", 3, "1ª Série", "Ensino Médio");
+            preencher(planilha, "Disciplinas", 4, "1ª Série", "Matemática", "200", "Exatas");
+            preencher(planilha, "Horários", 3, "Ensino Médio", "Matutino", "Tempo A", "07:30", "08:20");
+            preencher(planilha, "Turmas", 3, "Centro", "1ª Série", "A", "Matutino", "", "40");
+            // Maria dá o 1º tempo (07:00–07:50) no 6º A; o Tempo A do Médio começa às 07:30.
+            preencher(planilha, "Grade horária", 4, "1ª Série A - Centro", "Segunda-feira", "Tempo A",
+                    "Matemática", "Maria Souza");
+
+            var erros = validar(planilha, new CadastroAtual(ANO)).erros().lista();
+
+            assertThat(erros).extracting(Erro::linha).contains(2, 5);
+            assertThat(erros).allSatisfy(e -> assertThat(e.mensagem()).contains("já tem aula"));
+        }
+
+        @Test
+        @DisplayName("série sem segmento: a grade da turma pede o segmento")
+        void serieSemSegmento() throws IOException {
+            var atual = escolaCompleta();
+            atual.series.values().forEach(s -> s.setSegmento(null));
+            var planilha = templateVazio();
+            preencher(planilha, "Ano letivo", 1, "2027");
+            preencher(planilha, "Grade horária", 1, "6º Ano A - Centro", "Terça-feira", "1º tempo",
+                    "Matemática", "");
+
+            var erros = validar(planilha, atual).erros().lista();
+
+            assertThat(erros).singleElement()
+                    .satisfies(e -> assertThat(e.mensagem()).contains("não tem segmento"));
+        }
+
+        @Test
         @DisplayName("escala de notas incoerente")
         void escala() throws IOException {
             var planilha = templateVazio();
@@ -372,15 +474,16 @@ class PlanilhaImplantacaoTest {
         preencher(planilha, "Períodos", 1, "1º Semestre", "01/02/2027", "30/06/2027");
         preencher(planilha, "Períodos", 2, "2º Semestre", "01/08/2027", "15/12/2027");
         preencher(planilha, "Unidades", 1, "Centro");
-        preencher(planilha, "Séries", 1, "6º Ano");
-        preencher(planilha, "Séries", 2, "7º Ano");
+        preencher(planilha, "Segmentos", 1, "Ensino Fundamental II");
+        preencher(planilha, "Séries", 1, "6º Ano", "Ensino Fundamental II");
+        preencher(planilha, "Séries", 2, "7º Ano", "Ensino Fundamental II");
         preencher(planilha, "Grupos de disciplinas", 1, "Exatas", "Ciências exatas");
         preencher(planilha, "Grupos de disciplinas", 2, "Linguagens");
         preencher(planilha, "Disciplinas", 1, "6º Ano", "Matemática", "200", "Exatas");
         preencher(planilha, "Disciplinas", 2, "6º Ano", "Português", "200", "Linguagens");
         preencher(planilha, "Disciplinas", 3, "7º Ano", "Matemática", "200", "Exatas");
-        preencher(planilha, "Horários", 1, "1º tempo", "07:00", "07:50");
-        preencher(planilha, "Horários", 2, "2º tempo", "07:50", "08:40");
+        preencher(planilha, "Horários", 1, "Ensino Fundamental II", "Matutino", "1º tempo", "07:00", "07:50");
+        preencher(planilha, "Horários", 2, "Ensino Fundamental II", "Matutino", "2º tempo", "07:50", "08:40");
         preencher(planilha, "Turmas", 1, "Centro", "6º Ano", "A", "Matutino", "Sala 1", "30");
         preencher(planilha, "Turmas", 2, "Centro", "7º Ano", "A", "Matutino", "Sala 2", "30");
         preencher(planilha, "Professores", 1, "Maria Souza", CPF_MARIA, "maria@escola.com");
@@ -407,8 +510,12 @@ class PlanilhaImplantacaoTest {
         var unidade = new Unidade();
         unidade.setNome("Centro");
         atual.adicionar(unidade);
+        var segmento = new Segmento();
+        segmento.setNome("Ensino Fundamental II");
+        atual.adicionar(segmento);
         var serie = new Serie();
         serie.setNome("6º Ano");
+        serie.setSegmento(segmento);
         atual.adicionar(serie);
         var grupo = new GrupoDisciplina();
         grupo.setNome("Exatas");
@@ -420,6 +527,8 @@ class PlanilhaImplantacaoTest {
         horario.setNome("1º tempo");
         horario.setHorarioInicio(LocalTime.of(7, 0));
         horario.setHorarioFim(LocalTime.of(7, 50));
+        horario.setSegmento(segmento);
+        horario.setTurno(Turno.MATUTINO);
         atual.adicionar(horario);
 
         var turma = new Turma();

@@ -135,6 +135,12 @@ export const QUERY_KEYS = {
     details: () => [...QUERY_KEYS.series.all, "detail"] as const,
     detail: (id: string | number) => [...QUERY_KEYS.series.details(), id] as const,
   },
+  segmentos: {
+    all: ["segmentos"] as const,
+    lists: () => [...QUERY_KEYS.segmentos.all, "list"] as const,
+    details: () => [...QUERY_KEYS.segmentos.all, "detail"] as const,
+    detail: (id: string | number) => [...QUERY_KEYS.segmentos.details(), id] as const,
+  },
   unidades: {
     all: ["unidades"] as const,
     lists: () => [...QUERY_KEYS.unidades.all, "list"] as const,
@@ -187,6 +193,7 @@ export const QUERY_KEYS = {
   horarios: {
     all: ["horarios"] as const,
     lists: () => [...QUERY_KEYS.horarios.all, "list"] as const,
+    gradeTurma: (turmaId: string | number) => [...QUERY_KEYS.horarios.all, "gradeTurma", turmaId] as const,
     details: () => [...QUERY_KEYS.horarios.all, "detail"] as const,
     detail: (id: string | number) => [...QUERY_KEYS.horarios.details(), id] as const,
   },

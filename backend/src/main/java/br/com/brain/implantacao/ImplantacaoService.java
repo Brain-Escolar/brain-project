@@ -7,6 +7,7 @@ import static br.com.brain.implantacao.PlanilhaImplantacao.GRUPOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.HORARIOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PERIODOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PROFESSORES;
+import static br.com.brain.implantacao.PlanilhaImplantacao.SEGMENTOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.SERIES;
 import static br.com.brain.implantacao.PlanilhaImplantacao.TURMAS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.UNIDADES;
@@ -29,6 +30,7 @@ import br.com.brain.enums.TipoEscala;
 import br.com.brain.exception.ErrosSistema;
 import br.com.brain.grupo.GrupoDisciplina;
 import br.com.brain.grupo.GrupoDisciplinaRepository;
+import br.com.brain.enums.TipoHorario;
 import br.com.brain.horario.Horario;
 import br.com.brain.horario.HorarioRepository;
 import br.com.brain.implantacao.DadosImplantacao.ProfessorLinha;
@@ -37,6 +39,8 @@ import br.com.brain.implantacao.dto.ResultadoImplantacaoDto;
 import br.com.brain.implantacao.dto.ResultadoImplantacaoDto.Erro;
 import br.com.brain.professor.Professor;
 import br.com.brain.professor.ProfessorRepository;
+import br.com.brain.segmento.Segmento;
+import br.com.brain.segmento.SegmentoRepository;
 import br.com.brain.serie.Serie;
 import br.com.brain.serie.SerieRepository;
 import br.com.brain.turma.Turma;
@@ -78,6 +82,7 @@ public class ImplantacaoService {
     private final PeriodoLetivoRepository periodoLetivoRepository;
     private final ConfiguracaoEscolaRepository configuracaoEscolaRepository;
     private final UnidadeRepository unidadeRepository;
+    private final SegmentoRepository segmentoRepository;
     private final SerieRepository serieRepository;
     private final GrupoDisciplinaRepository grupoRepository;
     private final DisciplinaRepository disciplinaRepository;
@@ -232,6 +237,7 @@ public class ImplantacaoService {
                 .orElse(null);
         atual.periodos = periodoLetivoRepository.findByAnoLetivoOrderBySequenciaAsc(ano);
         unidadeRepository.findAll().forEach(atual::adicionar);
+        segmentoRepository.findAll().forEach(atual::adicionar);
         serieRepository.findAll().forEach(atual::adicionar);
         grupoRepository.findAll().forEach(atual::adicionar);
         disciplinaRepository.findAllComSerieEGrupo().forEach(atual::adicionar);
@@ -281,6 +287,7 @@ public class ImplantacaoService {
             anoLetivo();
             periodos();
             unidades();
+            segmentos();
             series();
             grupos();
             disciplinas();
@@ -338,14 +345,28 @@ public class ImplantacaoService {
             fecharAba();
         }
 
+        private void segmentos() {
+            for (var l : dados.segmentos()) {
+                posicionar(SEGMENTOS, l.linha());
+                if (!atual.segmentos.containsKey(Chave.de(l.nome()))) {
+                    var segmento = new Segmento();
+                    segmento.setNome(l.nome().trim());
+                    atual.adicionar(segmentoRepository.save(segmento));
+                }
+            }
+            fecharAba();
+        }
+
         private void series() {
             for (var l : dados.series()) {
                 posicionar(SERIES, l.linha());
-                if (!atual.series.containsKey(Chave.de(l.nome()))) {
-                    var serie = new Serie();
+                var serie = atual.series.get(Chave.de(l.nome()));
+                if (serie == null) {
+                    serie = new Serie();
                     serie.setNome(l.nome());
-                    atual.adicionar(serieRepository.save(serie));
                 }
+                serie.setSegmento(atual.segmentos.get(Chave.de(l.segmento())));
+                atual.adicionar(serieRepository.save(serie));
             }
             fecharAba();
         }
@@ -383,13 +404,16 @@ public class ImplantacaoService {
         private void horarios() {
             for (var l : dados.horarios()) {
                 posicionar(HORARIOS, l.linha());
-                var horario = atual.horarios.get(Chave.de(l.nome()));
+                var horario = atual.horarios.get(CadastroAtual.chaveHorario(l.segmento(), l.turno(), l.nome()));
                 if (horario == null) {
                     horario = new Horario();
                     horario.setNome(l.nome());
+                    horario.setSegmento(atual.segmentos.get(Chave.de(l.segmento())));
+                    horario.setTurno(l.turno());
                 }
                 horario.setHorarioInicio(l.inicio());
                 horario.setHorarioFim(l.fim());
+                horario.setTipo(l.tipo() == null ? TipoHorario.AULA : l.tipo());
                 atual.adicionar(horarioRepository.save(horario));
             }
             fecharAba();
@@ -465,7 +489,8 @@ public class ImplantacaoService {
                     aula = new Aula();
                     aula.setTurma(turma);
                     aula.setDiaSemana(l.dia());
-                    aula.setHorario(atual.horarios.get(Chave.de(l.horario())));
+                    aula.setHorario(atual.horarios.get(CadastroAtual.chaveHorario(
+                            turma.getSerie().getSegmento().getNome(), turma.getTurno(), l.horario())));
                 }
                 aula.setDisciplina(atual.disciplinas.get(
                         CadastroAtual.chaveDisciplina(turma.getSerie().getNome(), l.disciplina())));

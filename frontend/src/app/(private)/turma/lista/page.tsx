@@ -24,7 +24,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
-import { Edit, Delete, Add } from "@mui/icons-material";
+import { Edit, Delete, Add, CalendarMonth } from "@mui/icons-material";
 import { useRouter } from "next/navigation";
 import PageScaffold from "@/components/pageScaffold/PageScaffold";
 
@@ -118,6 +118,14 @@ export default function ListaTurmaPage() {
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", justifyContent: "center", gap: 1 }}>
+                      <IconButton
+                        size="small"
+                        onClick={() => router.push(`${RoutesEnum.TURMA_DEFINIR_HORARIOS}?turmaId=${turma.id}`)}
+                        sx={{ color: "primary.main" }}
+                        title="Grade horária"
+                      >
+                        <CalendarMonth fontSize="small" />
+                      </IconButton>
                       <IconButton
                         size="small"
                         onClick={() => handleEditTurma(turma.id.toString())}

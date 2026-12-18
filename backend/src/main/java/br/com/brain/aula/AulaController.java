@@ -64,6 +64,12 @@ public class AulaController {
         return ResponseEntity.ok(new ListagemAulaDto(aula));
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable("id") Long id) {
+        service.excluir(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("{id}/alunos")
     public ResponseEntity<List<AlunosAulaDto>> recuperarAlunos(@PathVariable("id") Long aulaId) {
         var disciplina = service.recuperarDisciplina(aulaId);

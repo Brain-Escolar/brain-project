@@ -44,15 +44,40 @@ export interface TurmaAlunoResponse {
   dataVinculacao: string;
 }
 
-export interface TurmaHorarioItemResponse {
+/** GET /turma/{id}/grade-horaria: os horários do segmento e turno da turma e as aulas já marcadas. */
+export interface GradeHorariaTurmaResponse {
+  turmaId: number;
+  turma: string;
+  anoLetivo: number;
+  serieId: number | null;
+  serie: string | null;
+  unidade: string | null;
+  turno: string | null;
+  /** Nulo: a série ainda não tem segmento, e a grade vem sem horários. */
+  segmentoId: number | null;
+  segmento: string | null;
+  horarios: HorarioDaGradeResponse[];
+  aulas: AulaDaGradeResponse[];
+  disciplinas: { id: number; nome: string }[];
+}
+
+export interface HorarioDaGradeResponse {
+  id: number;
+  nome: string;
+  horarioInicio: string;
+  horarioFim: string;
+  tipo: "AULA" | "INTERVALO";
+}
+
+export interface AulaDaGradeResponse {
   id: number;
   diaSemana: string;
   horarioId: number;
-  horarioNome: string;
+  horario: string;
   horarioInicio: string;
   horarioFim: string;
   disciplinaId: number;
-  disciplinaNome: string;
-  professorId: number;
-  professorNome: string;
+  disciplina: string;
+  professorId: number | null;
+  professor: string | null;
 }

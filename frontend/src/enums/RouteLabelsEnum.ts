@@ -19,7 +19,7 @@ export enum RouteLabelsEnum {
   TURMAS = "Turmas",
   TURMA = "Turma",
   TURMA_VINCULAR_ALUNOS = "Vincular Alunos",
-  TURMA_DEFINIR_HORARIOS = "Definir Horários",
+  TURMA_DEFINIR_HORARIOS = "Grade horária",
 
   // Grade Curricular labels
   GRADES_CURRICULARES = "Grades Curriculares",
@@ -36,6 +36,10 @@ export enum RouteLabelsEnum {
   // Serie labels
   SERIES = "Séries",
   SERIE = "Série",
+
+  // Segmento labels
+  SEGMENTOS = "Segmentos",
+  SEGMENTO = "Segmento",
 
   // Aula labels
   AULAS = "Aulas",

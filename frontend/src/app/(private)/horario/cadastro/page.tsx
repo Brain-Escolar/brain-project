@@ -15,6 +15,9 @@ import ContainerSection from "@/components/containerSection/containerSection";
 import PageScaffold from "@/components/pageScaffold/PageScaffold";
 import { useBrainForm } from "@/hooks/useBrainForm";
 import { useHorario } from "@/hooks/useHorario";
+import { useSegmentos } from "@/hooks/useSegmentos";
+import { BrainDropdownControlled } from "@/components/brainForms/brainDropdownControlled";
+import { TIPOS_HORARIO, TURNOS } from "@/constants/turnos";
 import { Alert, Box, CircularProgress } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useBrainSearchParams } from "@/hooks/useBrainSearchParams";
@@ -27,6 +30,8 @@ function HorarioPageContent() {
 
   const { horario, loading: loadingHorario, error: errorHorario } = useHorario(horarioId);
   const { createHorario, updateHorario } = useHorarioMutations();
+  const { segmentos } = useSegmentos();
+  const segmentoOptions = segmentos.map((s) => ({ key: String(s.id), value: s.nome }));
 
   const isEditMode = !!horarioId;
 
@@ -88,6 +93,31 @@ function HorarioPageContent() {
           >
             {/* Seção Informações Básicas */}
             <ContainerSection
+              title="Grade"
+              description="O horário vale para as turmas deste segmento neste turno"
+              numberOfCollumns={QUANTITY_COLLUMNS_DEFAULT}
+            >
+              <BrainDropdownControlled
+                name="segmentoId"
+                control={control}
+                label="Segmento"
+                options={segmentoOptions}
+                placeholder="Selecione o segmento"
+                noOptionsText="Cadastre um segmento antes"
+                required
+              />
+
+              <BrainDropdownControlled
+                name="turno"
+                control={control}
+                label="Turno"
+                options={TURNOS}
+                placeholder="Selecione o turno"
+                required
+              />
+            </ContainerSection>
+
+            <ContainerSection
               title="Informações do Horário"
               description="Dados do período de aula"
               numberOfCollumns={QUANTITY_COLLUMNS_DEFAULT}
@@ -96,11 +126,18 @@ function HorarioPageContent() {
                 name="nome"
                 control={control}
                 label="Nome do Horário"
-                placeholder="Ex: 1º Horário, Manhã, etc."
+                placeholder="Ex: 1º tempo, Recreio"
                 required
               />
 
-              <Box />
+              <BrainDropdownControlled
+                name="tipo"
+                control={control}
+                label="Tipo"
+                options={TIPOS_HORARIO}
+                placeholder="Aula ou intervalo"
+                required
+              />
 
               <BrainTextHorarioControlled
                 name="horarioInicio"

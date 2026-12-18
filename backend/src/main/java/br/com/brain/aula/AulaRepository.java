@@ -116,6 +116,50 @@ public interface AulaRepository extends JpaRepository<Aula, Long> {
             """)
     List<Aula> findTodasDoAnoLetivo(@Param("anoLetivo") int anoLetivo);
 
+    /** A grade de uma turma, com horário, disciplina e professor carregados. */
+    @Query("""
+            SELECT au FROM Aula au
+            JOIN FETCH au.horario
+            JOIN FETCH au.disciplina
+            LEFT JOIN FETCH au.professor p LEFT JOIN FETCH p.dadosPessoais
+            WHERE au.turma.id = :turmaId
+            """)
+    List<Aula> findGradeDaTurma(@Param("turmaId") Long turmaId);
+
+    /** Outra aula da turma no mesmo dia e horário (um tempo da turma tem uma aula só). */
+    @Query("""
+            SELECT COUNT(au) > 0 FROM Aula au
+            WHERE au.turma.id = :turmaId AND au.diaSemana = :dia AND au.horario.id = :horarioId
+            AND au.id <> :ignorarId
+            """)
+    boolean existeOutraNoTempo(@Param("turmaId") Long turmaId, @Param("dia") DayOfWeek dia,
+            @Param("horarioId") Long horarioId, @Param("ignorarId") Long ignorarId);
+
+    /**
+     * Aulas do professor no ano e no dia cujo horário se sobrepõe a [inicio, fim).
+     * Compara o tempo, não o id do horário: cada segmento tem os próprios horários
+     * (o 1º tempo do Fundamental II pode cruzar com o do Médio).
+     */
+    @Query("""
+            SELECT au FROM Aula au
+            JOIN FETCH au.horario h JOIN FETCH au.turma t LEFT JOIN FETCH t.serie
+            WHERE au.professor.id = :professorId AND t.anoLetivo = :anoLetivo AND au.diaSemana = :dia
+            AND au.id <> :ignorarId
+            AND h.horarioInicio < :fim AND h.horarioFim > :inicio
+            """)
+    List<Aula> findChoquesDoProfessor(@Param("professorId") Long professorId, @Param("anoLetivo") int anoLetivo,
+            @Param("dia") DayOfWeek dia, @Param("inicio") java.time.LocalTime inicio,
+            @Param("fim") java.time.LocalTime fim, @Param("ignorarId") Long ignorarId);
+
+    /** O que já foi lançado no diário desta aula: com algo aqui ela não pode ser apagada. */
+    @Query(nativeQuery = true, value = """
+            SELECT (SELECT COUNT(*) FROM chamadas WHERE aula_id = :id)
+                 + (SELECT COUNT(*) FROM anotacoes WHERE aula_id = :id)
+                 + (SELECT COUNT(*) FROM conteudos WHERE aula_id = :id)
+                 + (SELECT COUNT(*) FROM tarefas WHERE aula_id = :id)
+            """)
+    long contarLancamentos(@Param("id") Long id);
+
     /** Grade de um professor no ano letivo, com turma, disciplina e horário carregados. */
     @Query("""
             SELECT au FROM Aula au

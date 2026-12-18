@@ -103,6 +103,7 @@ export default function ListaSeriePage() {
             <TableHead>
               <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
                 <TableCell sx={{ fontWeight: "bold" }}>Nome</TableCell>
+                <TableCell sx={{ fontWeight: "bold" }}>Segmento</TableCell>
                 <TableCell sx={{ fontWeight: "bold", textAlign: "center" }}>Ações</TableCell>
               </TableRow>
             </TableHead>
@@ -116,6 +117,15 @@ export default function ListaSeriePage() {
                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
                       {serie.nome}
                     </Typography>
+                  </TableCell>
+                  <TableCell>
+                    {serie.segmento ? (
+                      <Typography variant="body2">{serie.segmento}</Typography>
+                    ) : (
+                      <Typography variant="body2" sx={{ color: "warning.main" }}>
+                        Sem segmento
+                      </Typography>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", justifyContent: "center", gap: 1 }}>

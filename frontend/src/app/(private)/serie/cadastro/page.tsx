@@ -14,6 +14,8 @@ import ContainerSection from "@/components/containerSection/containerSection";
 import PageScaffold from "@/components/pageScaffold/PageScaffold";
 import { useBrainForm } from "@/hooks/useBrainForm";
 import { useSerie } from "@/hooks/useSerie";
+import { useSegmentos } from "@/hooks/useSegmentos";
+import { BrainDropdownControlled } from "@/components/brainForms/brainDropdownControlled";
 import { Alert, Box, CircularProgress } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useBrainSearchParams } from "@/hooks/useBrainSearchParams";
@@ -26,6 +28,8 @@ function SeriePageContent() {
 
   const { serie, loading: loadingSerie, error: errorSerie } = useSerie(serieId);
   const { createSerie, updateSerie } = useSerieMutations();
+  const { segmentos } = useSegmentos();
+  const segmentoOptions = segmentos.map((s) => ({ key: String(s.id), value: s.nome }));
 
   const isEditMode = !!serieId;
 
@@ -64,7 +68,7 @@ function SeriePageContent() {
     router.push(RoutesEnum.SERIE_LISTA);
   }
 
-  const QUANTITY_COLLUMNS_DEFAULT = 1;
+  const QUANTITY_COLLUMNS_DEFAULT = 2;
 
   return (
     <PageScaffold
@@ -96,6 +100,16 @@ function SeriePageContent() {
                 control={control}
                 label="Nome da Série"
                 placeholder="Digite o nome da série"
+                required
+              />
+
+              <BrainDropdownControlled
+                name="segmentoId"
+                control={control}
+                label="Segmento"
+                options={segmentoOptions}
+                placeholder="Selecione o segmento"
+                noOptionsText="Cadastre um segmento antes"
                 required
               />
             </ContainerSection>

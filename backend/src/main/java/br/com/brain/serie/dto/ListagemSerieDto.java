@@ -4,11 +4,15 @@ import br.com.brain.serie.Serie;
 
 public record ListagemSerieDto(
         Long id,
-        String nome) {
+        String nome,
+        Long segmentoId,
+        String segmento) {
 
     public ListagemSerieDto(Serie serie) {
         this(
                 serie.getId(),
-                serie.getNome());
+                serie.getNome(),
+                serie.getSegmento() == null ? null : serie.getSegmento().getId(),
+                serie.getSegmento() == null ? null : serie.getSegmento().getNome());
     }
 }

@@ -7,6 +7,9 @@ export function mapFormDataToHorarioPostRequest(formData: HorarioFormData): Hora
     nome: formData.nome,
     horarioInicio: formData.horarioInicio,
     horarioFim: formData.horarioFim,
+    segmentoId: Number(formData.segmentoId),
+    turno: formData.turno,
+    tipo: formData.tipo,
   };
 }
 
@@ -14,12 +17,7 @@ export function mapFormDataToHorarioPutRequest(
   formData: HorarioFormData,
   id: string,
 ): HorarioPutRequest {
-  return {
-    id,
-    nome: formData.nome,
-    horarioInicio: formData.horarioInicio,
-    horarioFim: formData.horarioFim,
-  };
+  return { id, ...mapFormDataToHorarioPostRequest(formData) };
 }
 
 /**
@@ -30,5 +28,8 @@ export function mapHorarioResponseToFormData(horario: HorarioDetalheResponse): H
     nome: horario.nome || "",
     horarioInicio: horario.horarioInicio || "",
     horarioFim: horario.horarioFim || "",
+    segmentoId: horario.segmentoId ? String(horario.segmentoId) : "",
+    turno: horario.turno || "",
+    tipo: horario.tipo || "AULA",
   };
 }

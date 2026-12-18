@@ -7,17 +7,22 @@ import static br.com.brain.implantacao.PlanilhaImplantacao.GRUPOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.HORARIOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PERIODOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.PROFESSORES;
+import static br.com.brain.implantacao.PlanilhaImplantacao.SEGMENTOS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.SERIES;
 import static br.com.brain.implantacao.PlanilhaImplantacao.TURMAS;
 import static br.com.brain.implantacao.PlanilhaImplantacao.UNIDADES;
 
 import br.com.brain.configuracaoAcademica.AnoLetivoService;
+import br.com.brain.enums.TipoHorario;
+import br.com.brain.enums.Turno;
 import br.com.brain.configuracaoAcademica.dto.PeriodosLetivosRequest;
 import br.com.brain.exception.ErrosSistema;
 import br.com.brain.implantacao.DadosImplantacao.AulaLinha;
 import br.com.brain.implantacao.PlanilhaImplantacao.Aba;
 import br.com.brain.implantacao.dto.ResultadoImplantacaoDto.ResumoAba;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -65,15 +70,16 @@ final class ValidadorImplantacao {
         periodos();
         var unidades = nomesSimples(UNIDADES, dados.unidades(), DadosImplantacao.UnidadeLinha::linha,
                 DadosImplantacao.UnidadeLinha::nome, atual.unidades.keySet());
-        var series = nomesSimples(SERIES, dados.series(), DadosImplantacao.SerieLinha::linha,
-                DadosImplantacao.SerieLinha::nome, atual.series.keySet());
+        var segmentos = nomesSimples(SEGMENTOS, dados.segmentos(), DadosImplantacao.SegmentoLinha::linha,
+                DadosImplantacao.SegmentoLinha::nome, atual.segmentos.keySet());
+        var segmentoPorSerie = series(segmentos);
         var grupos = nomesSimples(GRUPOS, dados.grupos(), DadosImplantacao.GrupoLinha::linha,
                 DadosImplantacao.GrupoLinha::nome, atual.grupos.keySet());
-        var disciplinas = disciplinas(series, grupos);
-        var horarios = horarios();
-        var seriePorTurma = turmas(unidades, series);
+        var disciplinas = disciplinas(segmentoPorSerie.keySet(), grupos);
+        var horarios = horarios(segmentos);
+        var turmas = turmas(unidades, segmentoPorSerie.keySet());
         professores(grupos);
-        grade(seriePorTurma, horarios, disciplinas);
+        grade(turmas, segmentoPorSerie, horarios, disciplinas);
     }
 
     // -------------------------------------------------------------- ano letivo
@@ -157,7 +163,7 @@ final class ValidadorImplantacao {
     // ----------------------------------------------------- abas de nome simples
 
     /**
-     * Unidades, séries e grupos: só o nome identifica. Devolve as chaves
+     * Unidades, segmentos e grupos: só o nome identifica. Devolve as chaves
      * conhecidas (as já cadastradas mais as da planilha), que as abas
      * seguintes usam como lista de referências válidas.
      */
@@ -194,6 +200,33 @@ final class ValidadorImplantacao {
         }
     }
 
+    // ------------------------------------------------------------------ séries
+
+    /**
+     * Devolve, para cada série conhecida (chave do nome), o nome do segmento
+     * dela, ou nulo se ela ainda não tem. A planilha vale sobre o cadastro.
+     */
+    private Map<String, String> series(Set<String> segmentos) {
+        var segmentoPorSerie = new HashMap<String, String>();
+        atual.series.forEach((chave, serie) -> segmentoPorSerie.put(chave,
+                serie.getSegmento() == null ? null : serie.getSegmento().getNome()));
+        var vistas = new HashMap<String, Integer>();
+        int novos = 0;
+        for (var linha : dados.series()) {
+            exigirReferencia(SERIES, linha.linha(), linha.segmento(), segmentos, SEGMENTOS.nome());
+            var chave = Chave.de(linha.nome());
+            if (chave == null || repetida(SERIES, vistas, chave, linha.linha())) {
+                continue;
+            }
+            if (!segmentoPorSerie.containsKey(chave)) {
+                novos++;
+            }
+            segmentoPorSerie.put(chave, linha.segmento());
+        }
+        resumo.add(new ResumoAba(SERIES.nome(), novos, vistas.size() - novos));
+        return segmentoPorSerie;
+    }
+
     // ------------------------------------------------------------- disciplinas
 
     private Set<String> disciplinas(Set<String> series, Set<String> grupos) {
@@ -220,32 +253,84 @@ final class ValidadorImplantacao {
 
     // ---------------------------------------------------------------- horários
 
-    private Set<String> horarios() {
-        var conhecidas = new HashSet<>(atual.horarios.keySet());
+    /** Um horário conhecido: do cadastro ou da planilha ({@code linha} nula = do cadastro). */
+    record Tempo(LocalTime inicio, LocalTime fim, TipoHorario tipo, Integer linha, String nome) {
+        boolean cruza(Tempo outro) {
+            return inicio.isBefore(outro.fim) && outro.inicio.isBefore(fim);
+        }
+    }
+
+    /**
+     * Devolve os horários conhecidos pela chave segmento + turno + nome. No
+     * mesmo segmento e turno os horários não podem se sobrepor: cada um é uma
+     * linha da grade.
+     */
+    private Map<String, Tempo> horarios(Set<String> segmentos) {
+        var conhecidos = new HashMap<String, Tempo>();
+        atual.horarios.forEach((chave, h) -> conhecidos.put(chave,
+                new Tempo(h.getHorarioInicio(), h.getHorarioFim(), h.getTipo(), null, h.getNome())));
         var vistas = new HashMap<String, Integer>();
         int novos = 0;
         for (var linha : dados.horarios()) {
-            if (linha.inicio() != null && linha.fim() != null && !linha.fim().isAfter(linha.inicio())) {
+            exigirReferencia(HORARIOS, linha.linha(), linha.segmento(), segmentos, SEGMENTOS.nome());
+            boolean temHoras = linha.inicio() != null && linha.fim() != null;
+            if (temHoras && !linha.fim().isAfter(linha.inicio())) {
                 erros.naLinha(HORARIOS, linha.linha(), "O fim precisa ser depois do início.");
+                temHoras = false;
             }
-            var chave = Chave.de(linha.nome());
+            var chave = CadastroAtual.chaveHorario(linha.segmento(), linha.turno(), linha.nome());
             if (chave == null || repetida(HORARIOS, vistas, chave, linha.linha())) {
                 continue;
             }
-            if (conhecidas.add(chave)) {
+            if (!conhecidos.containsKey(chave)) {
                 novos++;
+            }
+            if (temHoras) {
+                conhecidos.put(chave, new Tempo(linha.inicio(), linha.fim(),
+                        linha.tipo() == null ? TipoHorario.AULA : linha.tipo(), linha.linha(), linha.nome()));
+            } else {
+                conhecidos.remove(chave);
             }
         }
         resumo.add(new ResumoAba(HORARIOS.nome(), novos, vistas.size() - novos));
-        return conhecidas;
+        sobreposicoes(conhecidos);
+        return conhecidos;
+    }
+
+    /** Aponta, nas linhas da planilha, o horário que cruza outro do mesmo segmento e turno. */
+    private void sobreposicoes(Map<String, Tempo> horarios) {
+        Map<String, List<Tempo>> porGrade = new HashMap<>();
+        horarios.forEach((chave, tempo) -> {
+            // chave = segmento|turno|nome: a grade é segmento|turno.
+            var grade = chave.substring(0, chave.lastIndexOf('|'));
+            porGrade.computeIfAbsent(grade, k -> new ArrayList<>()).add(tempo);
+        });
+        for (var tempos : porGrade.values()) {
+            for (var tempo : tempos) {
+                if (tempo.linha() == null) {
+                    continue;
+                }
+                tempos.stream()
+                        .filter(outro -> outro != tempo && tempo.cruza(outro))
+                        .findFirst()
+                        .ifPresent(outro -> erros.naLinha(HORARIOS, tempo.linha(), "Cruza com o horário "
+                                + outro.nome() + " (" + outro.inicio() + "–" + outro.fim()
+                                + ") do mesmo segmento e turno."));
+            }
+        }
     }
 
     // ------------------------------------------------------------------ turmas
 
-    /** Devolve, para cada turma conhecida (chave da identificação), a chave da série dela. */
-    private Map<String, String> turmas(Set<String> unidades, Set<String> series) {
-        var seriePorTurma = new HashMap<String, String>();
-        atual.turmas.forEach((chave, turma) -> seriePorTurma.put(chave, Chave.de(turma.getSerie().getNome())));
+    /** Série (chave) e turno de uma turma conhecida. */
+    record TurmaConhecida(String serie, Turno turno) {
+    }
+
+    /** Devolve, para cada turma conhecida (chave da identificação), a série e o turno dela. */
+    private Map<String, TurmaConhecida> turmas(Set<String> unidades, Set<String> series) {
+        var turmas = new HashMap<String, TurmaConhecida>();
+        atual.turmas.forEach((chave, turma) -> turmas.put(chave,
+                new TurmaConhecida(Chave.de(turma.getSerie().getNome()), turma.getTurno())));
         var vistas = new HashMap<String, Integer>();
         int novos = 0;
         for (var linha : dados.turmas()) {
@@ -258,12 +343,12 @@ final class ValidadorImplantacao {
             if (chave == null || repetida(TURMAS, vistas, chave, linha.linha())) {
                 continue;
             }
-            if (seriePorTurma.put(chave, Chave.de(linha.serie())) == null) {
+            if (turmas.put(chave, new TurmaConhecida(Chave.de(linha.serie()), linha.turno())) == null) {
                 novos++;
             }
         }
         resumo.add(new ResumoAba(TURMAS.nome(), novos, vistas.size() - novos));
-        return seriePorTurma;
+        return turmas;
     }
 
     // ------------------------------------------------------------- professores
@@ -296,28 +381,37 @@ final class ValidadorImplantacao {
 
     // ------------------------------------------------------------------- grade
 
-    private void grade(Map<String, String> seriePorTurma, Set<String> horarios, Set<String> disciplinas) {
+    /** Uma aula da grade, para achar o professor em dois lugares ao mesmo tempo. */
+    private record Ocupacao(String cpf, DayOfWeek dia, Tempo tempo) {
+    }
+
+    private void grade(Map<String, TurmaConhecida> turmas, Map<String, String> segmentoPorSerie,
+            Map<String, Tempo> horarios, Set<String> disciplinas) {
         var professores = new ProfessoresDaPlanilha(dados, atual);
         var vistas = new HashMap<String, Integer>();
         // Ocupação de cada professor: a grade já gravada, com o tempo que a
         // planilha redefine trocado pelo da planilha.
-        Map<String, String> professorPorTempo = new HashMap<>();
+        Map<String, Ocupacao> ocupacaoPorTempo = new HashMap<>();
         atual.aulas.forEach((chave, aula) -> {
-            if (aula.getProfessor() != null && aula.getProfessor().getDadosPessoais().getCpf() != null) {
-                professorPorTempo.put(chave, aula.getProfessor().getDadosPessoais().getCpf());
+            var professor = aula.getProfessor();
+            if (professor != null && professor.getDadosPessoais().getCpf() != null) {
+                var h = aula.getHorario();
+                ocupacaoPorTempo.put(chave, new Ocupacao(professor.getDadosPessoais().getCpf(), aula.getDiaSemana(),
+                        new Tempo(h.getHorarioInicio(), h.getHorarioFim(), h.getTipo(), null, h.getNome())));
             }
         });
         Map<String, Integer> linhaPorTempo = new HashMap<>();
         int novos = 0;
 
         for (AulaLinha linha : dados.aulas()) {
-            var turma = Chave.de(linha.turma());
-            var serie = turma == null ? null : seriePorTurma.get(turma);
-            if (turma != null && serie == null) {
+            var turmaChave = Chave.de(linha.turma());
+            var turma = turmaChave == null ? null : turmas.get(turmaChave);
+            if (turmaChave != null && turma == null) {
                 erros.naLinha(GRADE, linha.linha(), "A turma \"" + linha.turma() + "\" não está na aba "
                         + TURMAS.nome() + " nem cadastrada em " + (ano() == null ? "este ano" : ano()) + ".");
             }
-            exigirReferencia(GRADE, linha.linha(), linha.horario(), horarios, HORARIOS.nome());
+            var serie = turma == null ? null : turma.serie();
+            var tempo = turma == null ? null : horarioDaTurma(linha, turma, segmentoPorSerie, horarios);
             if (serie != null && linha.disciplina() != null
                     && !disciplinas.contains(Chave.de(serie, linha.disciplina()))) {
                 erros.naLinha(GRADE, linha.linha(), "A disciplina \"" + linha.disciplina()
@@ -337,51 +431,84 @@ final class ValidadorImplantacao {
                 }
             }
 
-            var tempo = CadastroAtual.chaveAula(linha.turma(), linha.dia(), linha.horario());
-            if (tempo == null || repetida(GRADE, vistas, tempo, linha.linha())) {
+            var chaveTempo = CadastroAtual.chaveAula(linha.turma(), linha.dia(), linha.horario());
+            if (chaveTempo == null || repetida(GRADE, vistas, chaveTempo, linha.linha())) {
                 continue;
             }
-            if (!atual.aulas.containsKey(tempo)) {
+            if (!atual.aulas.containsKey(chaveTempo)) {
                 novos++;
             }
-            if (cpf == null) {
-                professorPorTempo.remove(tempo);
+            if (cpf == null || tempo == null) {
+                ocupacaoPorTempo.remove(chaveTempo);
             } else {
-                professorPorTempo.put(tempo, cpf);
+                ocupacaoPorTempo.put(chaveTempo, new Ocupacao(cpf, linha.dia(), tempo));
             }
-            linhaPorTempo.put(tempo, linha.linha());
+            linhaPorTempo.put(chaveTempo, linha.linha());
         }
         resumo.add(new ResumoAba(GRADE.nome(), novos, vistas.size() - novos));
-        conflitosDeProfessor(professorPorTempo, linhaPorTempo);
+        conflitosDeProfessor(ocupacaoPorTempo, linhaPorTempo);
     }
 
     /**
-     * Professor em duas turmas no mesmo dia e horário. Só aponta o conflito em
-     * que entra ao menos uma linha da planilha: o que já estava gravado não é
-     * problema desta importação.
+     * O horário da linha entre os do segmento da série da turma, no turno
+     * dela. Nulo (com o erro apontado) se a série não tem segmento, se o
+     * horário não existe ali ou se é um intervalo.
      */
-    private void conflitosDeProfessor(Map<String, String> professorPorTempo, Map<String, Integer> linhaPorTempo) {
-        Map<String, List<String>> temposPorOcupacao = new HashMap<>();
-        professorPorTempo.forEach((tempo, cpf) -> {
-            // tempo = turma|dia|horário: a ocupação do professor é cpf|dia|horário.
-            var partes = tempo.split("\\|", 2);
-            temposPorOcupacao.computeIfAbsent(cpf + "|" + partes[1], k -> new ArrayList<>()).add(tempo);
-        });
-        for (var tempos : temposPorOcupacao.values()) {
-            if (tempos.size() < 2) {
+    private Tempo horarioDaTurma(AulaLinha linha, TurmaConhecida turma, Map<String, String> segmentoPorSerie,
+            Map<String, Tempo> horarios) {
+        if (linha.horario() == null || turma.turno() == null) {
+            return null;
+        }
+        var segmento = segmentoPorSerie.get(turma.serie());
+        if (segmento == null) {
+            if (turma.serie() != null && segmentoPorSerie.containsKey(turma.serie())) {
+                erros.naLinha(GRADE, linha.linha(), "A série da turma \"" + linha.turma()
+                        + "\" não tem segmento. Preencha o segmento dela na aba " + SERIES.nome() + ".");
+            }
+            return null;
+        }
+        var tempo = horarios.get(CadastroAtual.chaveHorario(segmento, turma.turno(), linha.horario()));
+        if (tempo == null) {
+            erros.naLinha(GRADE, linha.linha(), "O horário \"" + linha.horario() + "\" não está na aba "
+                    + HORARIOS.nome() + " para " + segmento + " – " + turma.turno().getTipo() + ".");
+            return null;
+        }
+        if (tempo.tipo() == TipoHorario.INTERVALO) {
+            erros.naLinha(GRADE, linha.linha(), "O horário \"" + linha.horario() + "\" é um intervalo e não recebe aula.");
+            return null;
+        }
+        return tempo;
+    }
+
+    /**
+     * Professor em duas turmas ao mesmo tempo: mesmo dia e horários que se
+     * cruzam (cada segmento tem os próprios horários, então o nome não basta).
+     * Só aponta o conflito em que entra ao menos uma linha da planilha: o que
+     * já estava gravado não é problema desta importação.
+     */
+    private void conflitosDeProfessor(Map<String, Ocupacao> ocupacaoPorTempo, Map<String, Integer> linhaPorTempo) {
+        Map<String, List<String>> temposPorDia = new HashMap<>();
+        ocupacaoPorTempo.forEach((chave, o) ->
+                temposPorDia.computeIfAbsent(o.cpf() + "|" + o.dia(), k -> new ArrayList<>()).add(chave));
+        for (var chaves : temposPorDia.values()) {
+            if (chaves.size() < 2) {
                 continue;
             }
-            for (var tempo : tempos) {
-                var linha = linhaPorTempo.get(tempo);
+            for (var chave : chaves) {
+                var linha = linhaPorTempo.get(chave);
                 if (linha == null) {
                     continue;
                 }
-                var outras = tempos.stream().filter(t -> !t.equals(tempo))
-                        .map(t -> linhaPorTempo.containsKey(t) ? "linha " + linhaPorTempo.get(t)
+                var tempo = ocupacaoPorTempo.get(chave).tempo();
+                var outras = chaves.stream()
+                        .filter(c -> !c.equals(chave) && tempo.cruza(ocupacaoPorTempo.get(c).tempo()))
+                        .map(c -> linhaPorTempo.containsKey(c) ? "linha " + linhaPorTempo.get(c)
                                 : "uma aula já cadastrada")
                         .toList();
-                erros.naLinha(GRADE, linha, "O professor já tem aula neste dia e horário ("
-                        + String.join(", ", outras) + ").");
+                if (!outras.isEmpty()) {
+                    erros.naLinha(GRADE, linha, "O professor já tem aula neste dia e horário ("
+                            + String.join(", ", outras) + ").");
+                }
             }
         }
     }

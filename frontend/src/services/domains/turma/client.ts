@@ -4,12 +4,11 @@ import {
   TurmaPostRequest,
   TurmaPutRequest,
   TurmaVincularAlunosRequest,
-  TurmaDefinirHorarioRequest,
 } from "./request";
 import {
   TurmaAlunoResponse,
   TurmaDetalheResponse,
-  TurmaHorarioItemResponse,
+  GradeHorariaTurmaResponse,
   TurmaListaResponse,
   TurmaResponse,
 } from "./response";
@@ -56,14 +55,8 @@ export class TurmaApi {
     return httpClient.delete(`${BASE_ROUTE}/${turmaId}/alunos/${alunoId}`);
   }
 
-  // Horários da Turma
-  getHorariosDaTurma(turmaId: string): Promise<TurmaHorarioItemResponse[]> {
-    return httpClient.get(`${BASE_ROUTE}/${turmaId}/horarios`);
-  }
-
-  definirHorarios(request: TurmaDefinirHorarioRequest): Promise<IBrainResult<void>> {
-    return httpClient.post(`${BASE_ROUTE}/${request.turmaId}/horarios`, {
-      horarios: request.horarios,
-    });
+  // Grade horária da turma
+  getGradeHoraria(turmaId: string): Promise<GradeHorariaTurmaResponse> {
+    return httpClient.get(`${BASE_ROUTE}/${turmaId}/grade-horaria`);
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 import { RoutesEnum } from "@/enums";
+import { TURNOS } from "@/constants/turnos";
 import {
   mapFormDataToTurmaPostRequest,
   mapFormDataToTurmaPutRequest,
@@ -180,12 +181,8 @@ function TurmaPageContent() {
     { key: String(currentYear + 1), value: String(currentYear + 1) },
   ];
 
-  const TURNO_OPTIONS = [
-    { key: "manha", label: "Matutino" },
-    { key: "tarde", label: "Vespertino" },
-    { key: "noite", label: "Noturno" },
-    { key: "integral", label: "Integral" },
-  ];
+  // Chaves iguais ao enum Turno do backend (que faz Turno.valueOf).
+  const TURNO_OPTIONS = TURNOS.map((t) => ({ key: t.key, label: t.value }));
 
   const filteredGrades = useMemo(() => {
     if (!gradeSearch) return gradesCurriculares;

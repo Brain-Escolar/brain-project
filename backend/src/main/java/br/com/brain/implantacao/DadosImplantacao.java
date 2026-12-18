@@ -1,5 +1,6 @@
 package br.com.brain.implantacao;
 
+import br.com.brain.enums.TipoHorario;
 import br.com.brain.enums.Turno;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -16,6 +17,7 @@ record DadosImplantacao(
         AnoLetivoLinha anoLetivo,
         List<PeriodoLinha> periodos,
         List<UnidadeLinha> unidades,
+        List<SegmentoLinha> segmentos,
         List<SerieLinha> series,
         List<GrupoLinha> grupos,
         List<DisciplinaLinha> disciplinas,
@@ -38,7 +40,10 @@ record DadosImplantacao(
     record UnidadeLinha(int linha, String nome) {
     }
 
-    record SerieLinha(int linha, String nome) {
+    record SegmentoLinha(int linha, String nome) {
+    }
+
+    record SerieLinha(int linha, String nome, String segmento) {
     }
 
     record GrupoLinha(int linha, String nome, String area) {
@@ -47,7 +52,9 @@ record DadosImplantacao(
     record DisciplinaLinha(int linha, String serie, String nome, Integer cargaHoraria, String grupo) {
     }
 
-    record HorarioLinha(int linha, String nome, LocalTime inicio, LocalTime fim) {
+    /** {@code tipo} nulo: a coluna veio em branco (vale AULA) ou inválida (o leitor já apontou). */
+    record HorarioLinha(int linha, String segmento, Turno turno, String nome, LocalTime inicio, LocalTime fim,
+            TipoHorario tipo) {
     }
 
     record TurmaLinha(int linha, String unidade, String serie, String nome, Turno turno, String sala,

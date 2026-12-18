@@ -41,6 +41,10 @@ export enum RoutesEnum {
   SERIE_LISTA = "/serie/lista",
   SERIE_CADASTRO = "/serie/cadastro",
 
+  // Segmento routes
+  SEGMENTO_LISTA = "/segmento/lista",
+  SEGMENTO_CADASTRO = "/segmento/cadastro",
+
   // Aula routes
   AULA_LISTA = "/aula/lista",
   AULA_CADASTRO = "/aula/cadastro",

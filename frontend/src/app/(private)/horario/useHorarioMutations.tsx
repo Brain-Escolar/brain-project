@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { horarioApi } from "@/services/api";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { toast } from "react-toastify";
+import { mensagemDeErro } from "@/hooks/useDocumentoMutations";
 import { HorarioPostRequest, HorarioPutRequest } from "@/services/domains/horario/request";
 
 /**
@@ -24,7 +25,7 @@ export function useHorarioMutations() {
     },
     onError: (error) => {
       console.error("Erro ao criar horário:", error);
-      toast.error("Ocorreu um erro ao criar o horário no servidor. Tente novamente.");
+      toast.error(mensagemDeErro(error, "Ocorreu um erro ao criar o horário. Tente novamente."));
     },
   });
 
@@ -39,7 +40,7 @@ export function useHorarioMutations() {
     },
     onError: (error) => {
       console.error("Erro ao excluir horário:", error);
-      toast.error("Ocorreu um erro ao excluir o horário. Tente novamente.");
+      toast.error(mensagemDeErro(error, "Ocorreu um erro ao excluir o horário. Tente novamente."));
     },
   });
 
@@ -54,7 +55,7 @@ export function useHorarioMutations() {
     },
     onError: (error) => {
       console.error("Erro ao atualizar horário:", error);
-      toast.error("Ocorreu um erro ao atualizar o horário. Tente novamente.");
+      toast.error(mensagemDeErro(error, "Ocorreu um erro ao atualizar o horário. Tente novamente."));
     },
   });
 

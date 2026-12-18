@@ -5,6 +5,7 @@ import { SerieDetalheResponse } from "@/services/domains/serie/response";
 export function mapFormDataToSeriePostRequest(formData: SerieFormData): SeriePostRequest {
   return {
     nome: formData.nome,
+    segmentoId: Number(formData.segmentoId),
   };
 }
 
@@ -12,6 +13,7 @@ export function mapFormDataToSeriePutRequest(formData: SerieFormData, id: string
   return {
     id,
     nome: formData.nome,
+    segmentoId: Number(formData.segmentoId),
   };
 }
 
@@ -21,5 +23,6 @@ export function mapFormDataToSeriePutRequest(formData: SerieFormData, id: string
 export function mapSerieResponseToFormData(serie: SerieDetalheResponse): SerieFormData {
   return {
     nome: serie.nome || "",
+    segmentoId: serie.segmentoId ? String(serie.segmentoId) : "",
   };
 }

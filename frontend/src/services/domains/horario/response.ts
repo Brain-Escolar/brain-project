@@ -1,20 +1,15 @@
-export interface HorarioListaResponse {
+interface HorarioBase {
   id: number;
   nome: string;
   horarioInicio: string;
   horarioFim: string;
+  /** Nulos nos horários anteriores aos segmentos, até a escola classificá-los. */
+  segmentoId?: number | null;
+  segmento?: string | null;
+  turno?: string | null;
+  tipo?: "AULA" | "INTERVALO" | null;
 }
 
-export interface HorarioDetalheResponse {
-  id: number;
-  nome: string;
-  horarioInicio: string;
-  horarioFim: string;
-}
-
-export interface HorarioResponse {
-  id: number;
-  nome: string;
-  horarioInicio: string;
-  horarioFim: string;
-}
+export type HorarioListaResponse = HorarioBase;
+export type HorarioDetalheResponse = HorarioBase;
+export type HorarioResponse = HorarioBase;

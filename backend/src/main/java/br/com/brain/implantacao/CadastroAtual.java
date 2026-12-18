@@ -6,8 +6,10 @@ import br.com.brain.configuracaoAcademica.EscalaAvaliacao;
 import br.com.brain.configuracaoAcademica.PeriodoLetivo;
 import br.com.brain.disciplina.Disciplina;
 import br.com.brain.grupo.GrupoDisciplina;
+import br.com.brain.enums.Turno;
 import br.com.brain.horario.Horario;
 import br.com.brain.professor.Professor;
+import br.com.brain.segmento.Segmento;
 import br.com.brain.serie.Serie;
 import br.com.brain.turma.Turma;
 import br.com.brain.unidade.Unidade;
@@ -31,10 +33,16 @@ final class CadastroAtual {
     EscalaAvaliacao escala;
     List<PeriodoLetivo> periodos = new ArrayList<>();
     final Map<String, Unidade> unidades = new LinkedHashMap<>();
+    final Map<String, Segmento> segmentos = new LinkedHashMap<>();
     final Map<String, Serie> series = new LinkedHashMap<>();
     final Map<String, GrupoDisciplina> grupos = new LinkedHashMap<>();
     /** Chave: série + disciplina. */
     final Map<String, Disciplina> disciplinas = new LinkedHashMap<>();
+    /**
+     * Chave: segmento + turno + nome ({@link #chaveHorario}). Horário sem
+     * segmento ou turno (anterior à V132) fica de fora: a planilha não tem
+     * como citá-lo, e a escola o classifica antes.
+     */
     final Map<String, Horario> horarios = new LinkedHashMap<>();
     /** Chave: a identificação da turma (série, turma e unidade). */
     final Map<String, Turma> turmas = new LinkedHashMap<>();
@@ -51,6 +59,10 @@ final class CadastroAtual {
         unidades.put(Chave.de(unidade.getNome()), unidade);
     }
 
+    void adicionar(Segmento segmento) {
+        segmentos.put(Chave.de(segmento.getNome()), segmento);
+    }
+
     void adicionar(Serie serie) {
         series.put(Chave.de(serie.getNome()), serie);
     }
@@ -64,7 +76,10 @@ final class CadastroAtual {
     }
 
     void adicionar(Horario horario) {
-        horarios.put(Chave.de(horario.getNome()), horario);
+        if (horario.getSegmento() == null || horario.getTurno() == null) {
+            return;
+        }
+        horarios.put(chaveHorario(horario.getSegmento().getNome(), horario.getTurno(), horario.getNome()), horario);
     }
 
     void adicionar(Turma turma) {
@@ -92,6 +107,10 @@ final class CadastroAtual {
 
     static String chaveDisciplina(String serie, String disciplina) {
         return Chave.de(serie, disciplina);
+    }
+
+    static String chaveHorario(String segmento, Turno turno, String nome) {
+        return turno == null ? null : Chave.de(segmento, turno.name(), nome);
     }
 
     static String chaveAula(String turma, DayOfWeek dia, String horario) {

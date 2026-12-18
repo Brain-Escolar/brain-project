@@ -3,7 +3,10 @@ import { RoutesEnum } from "@/enums";
 import { useHorarios } from "@/hooks/useHorarios";
 import { useHorarioMutations } from "@/app/(private)/horario/useHorarioMutations";
 import { HorarioListaResponse } from "@/services/domains/horario/response";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import BrainDropdownField from "@/components/brainForms/_base/brainDropdownField/brainDropdownField";
+import { useSegmentos } from "@/hooks/useSegmentos";
+import { rotuloTurno, TURNOS } from "@/constants/turnos";
 import {
   Paper,
   Table,
@@ -33,6 +36,31 @@ export default function ListaHorarioPage() {
   const router = useRouter();
   const { horarios, loading, error, refetch } = useHorarios();
   const { deleteHorario } = useHorarioMutations();
+  const { segmentos } = useSegmentos();
+  const [filtroSegmento, setFiltroSegmento] = useState<string>("");
+  const [filtroTurno, setFiltroTurno] = useState<string>("");
+
+  const ordemTurno = (turno?: string | null) => {
+    const i = TURNOS.findIndex((t) => t.key === turno);
+    return i < 0 ? TURNOS.length : i;
+  };
+
+  // Agrupados como a grade das turmas: segmento, turno e hora de início.
+  // Sem segmento (horários antigos) por último, para a escola classificar.
+  const horariosVisiveis = useMemo(
+    () =>
+      horarios
+        .filter((h) => !filtroSegmento || String(h.segmentoId) === filtroSegmento)
+        .filter((h) => !filtroTurno || h.turno === filtroTurno)
+        .sort(
+          (a, b) =>
+            (a.segmento ?? "\uffff").localeCompare(b.segmento ?? "\uffff") ||
+            ordemTurno(a.turno) - ordemTurno(b.turno) ||
+            a.horarioInicio.localeCompare(b.horarioInicio),
+        ),
+    [horarios, filtroSegmento, filtroTurno],
+  );
+  const semSegmento = horarios.filter((h) => !h.segmentoId || !h.turno).length;
 
   // Estado para o modal de confirmação
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -97,11 +125,43 @@ export default function ListaHorarioPage() {
         </Alert>
       )}
 
+      {!loading && !error && semSegmento > 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {semSegmento} horário(s) ainda sem segmento ou turno. Edite-os para que apareçam na grade
+          das turmas.
+        </Alert>
+      )}
+
+      {!loading && !error && (
+        <Box sx={{ display: "flex", gap: 2, mb: 2, flexWrap: "wrap" }}>
+          <Box sx={{ minWidth: 260 }}>
+            <BrainDropdownField<string>
+              label="Segmento"
+              placeholder="Todos"
+              value={filtroSegmento}
+              onChange={(v) => setFiltroSegmento(v ?? "")}
+              options={segmentos.map((s) => ({ key: String(s.id), value: s.nome }))}
+            />
+          </Box>
+          <Box sx={{ minWidth: 200 }}>
+            <BrainDropdownField<string>
+              label="Turno"
+              placeholder="Todos"
+              value={filtroTurno}
+              onChange={(v) => setFiltroTurno(v ?? "")}
+              options={TURNOS}
+            />
+          </Box>
+        </Box>
+      )}
+
       {!loading && !error && (
         <TableContainer component={Paper} sx={{ boxShadow: 1 }}>
           <Table sx={{ minWidth: { xs: 0, sm: 650 } }} aria-label="tabela de horários">
             <TableHead>
               <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+                <TableCell sx={{ fontWeight: "bold" }}>Segmento</TableCell>
+                <TableCell sx={{ fontWeight: "bold" }}>Turno</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>Nome</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>Horário de Início</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>Horário de Fim</TableCell>
@@ -110,7 +170,7 @@ export default function ListaHorarioPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {horarios.map((horario: HorarioListaResponse) => {
+              {horariosVisiveis.map((horario: HorarioListaResponse) => {
                 // Calcular duração
                 const [inicioHora, inicioMin] = horario.horarioInicio.split(":").map(Number);
                 const [fimHora, fimMin] = horario.horarioFim.split(":").map(Number);
@@ -125,10 +185,27 @@ export default function ListaHorarioPage() {
                     key={horario.id}
                     sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
                   >
+                    <TableCell>
+                      {horario.segmento ? (
+                        <Typography variant="body2">{horario.segmento}</Typography>
+                      ) : (
+                        <Typography variant="body2" sx={{ color: "warning.main" }}>
+                          Sem segmento
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{horario.turno ? rotuloTurno(horario.turno) : "—"}</Typography>
+                    </TableCell>
                     <TableCell component="th" scope="row">
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {horario.nome}
-                      </Typography>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                          {horario.nome}
+                        </Typography>
+                        {horario.tipo === "INTERVALO" && (
+                          <Chip label="Intervalo" size="small" color="warning" variant="outlined" />
+                        )}
+                      </Box>
                     </TableCell>
                     <TableCell>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
