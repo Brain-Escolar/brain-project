@@ -9,8 +9,8 @@ export function mapFormDataToTurmaPostRequest(formData: TurmaFormData): TurmaPos
     serieId: Number(formData.serieId),
     turno: formData.turno,
     unidadeId: Number(formData.unidadeId),
-    salaFisica: formData.salaFisica || undefined,
-    vagasTotais: Number(formData.vagasTotais),
+    sala: formData.salaFisica || undefined,
+    vagas: Number(formData.vagasTotais),
     gradeCurricularId: Number(formData.gradeCurricularId),
   };
 }
@@ -19,12 +19,7 @@ export function mapFormDataToTurmaPutRequest(formData: TurmaFormData, id: string
   return {
     id,
     nome: formData.nome,
-    anoLetivo: Number(formData.anoLetivo),
-    serieId: Number(formData.serieId),
-    turno: formData.turno,
-    unidadeId: Number(formData.unidadeId),
-    salaFisica: formData.salaFisica || undefined,
-    vagasTotais: Number(formData.vagasTotais),
+    sala: formData.salaFisica || undefined,
     gradeCurricularId: Number(formData.gradeCurricularId),
   };
 }
@@ -36,8 +31,11 @@ export function mapTurmaResponseToFormData(turma: TurmaDetalheResponse): TurmaFo
     serieId: turma.serieId ? String(turma.serieId) : "",
     turno: turma.turno || "",
     unidadeId: turma.unidadeId ? String(turma.unidadeId) : "",
-    salaFisica: turma.salaFisica || "",
-    vagasTotais: turma.vagasTotais ? String(turma.vagasTotais) : "",
+    salaFisica: turma.salaFisica ?? turma.sala ?? "",
+    vagasTotais:
+      turma.vagasTotais != null || turma.vagas != null
+        ? String(turma.vagasTotais ?? turma.vagas)
+        : "",
     gradeCurricularId: turma.gradeCurricularId ? String(turma.gradeCurricularId) : "",
   };
 }

@@ -7,7 +7,7 @@ export interface TurmaListaResponse {
   turno: string;
   unidade: string;
   unidadeId?: number;
-  vagasTotais: number;
+  vagasTotais?: number;
   alunosMatriculados: number;
   gradeCurricular: string;
   vagas?: number;
@@ -23,9 +23,9 @@ export interface TurmaDetalheResponse {
   turno: string;
   unidadeId: number;
   salaFisica?: string;
-  vagasTotais: number;
+  vagasTotais?: number;
   alunosMatriculados: number;
-  gradeCurricularId: number;
+  gradeCurricularId?: number | null;
   vagas?: number;
   ocupadas?: number;
   sala?: string;

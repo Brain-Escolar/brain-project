@@ -3,6 +3,7 @@ package br.com.brain.turma;
 import br.com.brain.serie.Serie;
 import br.com.brain.unidade.Unidade;
 import br.com.brain.enums.Turno;
+import br.com.brain.gradeCurricular.GradeCurricular;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,10 @@ public class Turma extends EntidadeBase {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "serie_id", referencedColumnName = "id")
     private Serie serie;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grade_curricular_id", referencedColumnName = "id")
+    private GradeCurricular gradeCurricular;
 
     private String nome;
 

@@ -12,6 +12,7 @@ import br.com.brain.turma.dto.CadastroTurmaDto;
 import br.com.brain.turma.dto.ListagemTurmaDto;
 import br.com.brain.enums.Turno;
 import br.com.brain.exception.ErrosSistema;
+import br.com.brain.gradeCurricular.GradeCurricular;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
@@ -42,6 +43,7 @@ public class TurmaService {
 
         Serie serie = em.find(Serie.class, dados.serieId());
         Unidade unidade = em.find(Unidade.class, dados.unidadeId());
+        GradeCurricular gradeCurricular = buscarGradeCurricular(dados.gradeCurricularId());
 
         var turma = new Turma();
         turma.setNome(dados.nome());
@@ -51,6 +53,7 @@ public class TurmaService {
         turma.setUnidade(unidade);
         turma.setVagas(dados.vagas());
         turma.setSala(dados.sala());
+        turma.setGradeCurricular(gradeCurricular);
 
         repository.save(turma);
 
@@ -82,6 +85,9 @@ public class TurmaService {
         if (dados.sala() != null) {
             turma.setSala(dados.sala());
         }
+        if (dados.gradeCurricularId() != null) {
+            turma.setGradeCurricular(buscarGradeCurricular(dados.gradeCurricularId()));
+        }
         repository.save(turma);
 
         return turma;
@@ -100,6 +106,14 @@ public class TurmaService {
         return repository
                 .findById(id)
                 .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("Turma", id));
+    }
+
+    private GradeCurricular buscarGradeCurricular(Long id) {
+        var gradeCurricular = em.find(GradeCurricular.class, id);
+        if (gradeCurricular == null) {
+            throw ErrosSistema.RecursoNaoEncontradoException.para("Grade curricular", id);
+        }
+        return gradeCurricular;
     }
 
     public List<ListagemAlunoDto> listarAlunos(Long id) {

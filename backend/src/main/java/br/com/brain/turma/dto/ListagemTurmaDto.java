@@ -12,7 +12,8 @@ public record ListagemTurmaDto(
         String turno,
         int vagas,
         int ocupadas,
-        String sala) {
+        String sala,
+        Long gradeCurricularId) {
 
     public ListagemTurmaDto(Turma turma, int ocupadas) {
         this(
@@ -25,6 +26,7 @@ public record ListagemTurmaDto(
                 turma.getTurno().toString(),
                 turma.getVagas(),
                 ocupadas,
-                turma.getSala());
+                turma.getSala(),
+                turma.getGradeCurricular() == null ? null : turma.getGradeCurricular().getId());
     }
 }

@@ -9,6 +9,7 @@ public record CadastroTurmaDto(
         @NotNull Long serieId,
         @NotNull Integer anoLetivo,
         @NotNull String turno,
-        @NotNull int vagas,
-        String sala) {
+        @NotNull Integer vagas,
+        String sala,
+        @NotNull Long gradeCurricularId) {
 }

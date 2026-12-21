@@ -4,13 +4,16 @@ export interface TurmaPostRequest {
   serieId: number;
   turno: string;
   unidadeId: number;
-  salaFisica?: string;
-  vagasTotais: number;
+  sala?: string;
+  vagas: number;
   gradeCurricularId: number;
 }
 
-export interface TurmaPutRequest extends TurmaPostRequest {
+export interface TurmaPutRequest {
   id: string;
+  nome: string;
+  sala?: string;
+  gradeCurricularId: number;
 }
 
 export interface TurmaVincularAlunosRequest {
