@@ -2,6 +2,7 @@ package br.com.brain.gradeCurricular;
 
 import br.com.brain.disciplina.Disciplina;
 import br.com.brain.gradeCurricular.dto.CadastroGradeCurricularDto;
+import br.com.brain.gradeCurricular.dto.DetalheGradeCurricularDto;
 import br.com.brain.grupo.GrupoDisciplina;
 import br.com.brain.serie.Serie;
 import jakarta.persistence.EntityManager;
@@ -53,6 +54,29 @@ class GradeCurricularServiceTest {
                 .setParameter("grade", grade.getId())
                 .getSingleResult();
         assertThat(vinculos).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("detalha a grade com suas disciplinas")
+    void detalhaGradeComDisciplinas() {
+        var serie = new Serie();
+        serie.setNome("1º ano");
+        em.persist(serie);
+        var grupo = new GrupoDisciplina();
+        grupo.setNome("Base comum");
+        grupo.setArea("Exatas");
+        em.persist(grupo);
+        var matematica = disciplina("Matemática", serie, grupo);
+
+        var grade = service.cadastrarGradeCurricular(new CadastroGradeCurricularDto(
+                "Fundamental I", "2026", null, List.of(matematica.getId())));
+        em.flush();
+        em.clear();
+
+        var detalhe = service.detalharComDisciplinas(grade.getId());
+
+        assertThat(detalhe.disciplinas()).containsExactly(
+                new DetalheGradeCurricularDto.DisciplinaDto(matematica.getId(), "Matemática", 0, false));
     }
 
     private Disciplina disciplina(String nome, Serie serie, GrupoDisciplina grupo) {

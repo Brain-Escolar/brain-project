@@ -12,6 +12,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import br.com.brain.gradeCurricular.dto.AtualizacaoGradeCurricularDto;
 import br.com.brain.gradeCurricular.dto.CadastroDisciplinaGradeDto;
 import br.com.brain.gradeCurricular.dto.CadastroGradeCurricularDto;
+import br.com.brain.gradeCurricular.dto.DetalheGradeCurricularDto;
 import br.com.brain.gradeCurricular.dto.ListagemGradeCurricularDto;
 import jakarta.validation.Valid;
 
@@ -51,9 +52,8 @@ public class GradeCurricularController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ListagemGradeCurricularDto> detalhar(@PathVariable("id") Long id) {
-        var gradeCurricular = service.detalhar(id);
-        return ResponseEntity.ok(new ListagemGradeCurricularDto(gradeCurricular));
+    public ResponseEntity<DetalheGradeCurricularDto> detalhar(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(service.detalharComDisciplinas(id));
     }
 
     @PostMapping("/disciplinas")

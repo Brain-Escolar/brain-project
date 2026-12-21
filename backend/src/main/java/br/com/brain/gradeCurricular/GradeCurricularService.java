@@ -7,6 +7,7 @@ import br.com.brain.disciplinaGrade.DisciplinaGradeRepository;
 import br.com.brain.gradeCurricular.dto.AtualizacaoGradeCurricularDto;
 import br.com.brain.gradeCurricular.dto.CadastroDisciplinaGradeDto;
 import br.com.brain.gradeCurricular.dto.CadastroGradeCurricularDto;
+import br.com.brain.gradeCurricular.dto.DetalheGradeCurricularDto;
 import br.com.brain.gradeCurricular.dto.ListagemGradeCurricularDto;
 import br.com.brain.exception.ErrosSistema;
 import jakarta.persistence.EntityManager;
@@ -91,6 +92,24 @@ public class GradeCurricularService {
         return repository
                 .findById(id)
                 .orElseThrow(() -> ErrosSistema.RecursoNaoEncontradoException.para("GradeCurricular", id));
+    }
+
+    public DetalheGradeCurricularDto detalharComDisciplinas(Long id) {
+        var gradeCurricular = detalhar(id);
+        var disciplinas = disciplinaGradeRepository.findDetalhesByGradeCurricularId(id).stream()
+                .map(vinculo -> new DetalheGradeCurricularDto.DisciplinaDto(
+                        vinculo.getDisciplina().getId(),
+                        vinculo.getDisciplina().getNome(),
+                        vinculo.getCargaHoraria(),
+                        vinculo.getObrigatoria()))
+                .toList();
+
+        return new DetalheGradeCurricularDto(
+                gradeCurricular.getId(),
+                gradeCurricular.getNome(),
+                gradeCurricular.getVersao(),
+                gradeCurricular.getAtivo(),
+                disciplinas);
     }
 
     public GradeCurricular adicionarDisciplinas(CadastroDisciplinaGradeDto dados) {
